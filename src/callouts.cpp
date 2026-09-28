@@ -15,7 +15,7 @@ namespace {
    constexpr float kBotZoneGap = 12.0f; // same zone called by the same bot
    constexpr int kDirectionSteps = 4; // links followed along enemy velocity
 
-   const char *kKindNames[] = { "one", "two", "many", "heard", "bomber", "here", "clear", "help", "bombdrop", "sniper", "plant" };
+   const char *kKindNames[] = { "one", "two", "many", "heard", "bomber", "here", "clear", "help", "bombdrop", "sniper", "plant", "planted" };
    static_assert (static_cast <int> (sizeof (kKindNames) / sizeof (kKindNames[0])) == CalloutKind::Count, "callout kinds out of sync");
 
    bool isValidZoneId (StringRef id) {

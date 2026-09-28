@@ -1107,6 +1107,27 @@ int32_t Bot::pickLocationCallout (int message) {
       pos = m_enemy->v.origin;
       break;
 
+   case Chatter::FoundC4Plant: {
+      // the planted bomb's site instead of "bomb's here"
+      const auto &bombOrigin = gameState.getBombOrigin ();
+
+      if (bombOrigin.empty ()) {
+         return -1;
+      }
+      kind = CalloutKind::Planted;
+      pos = bombOrigin;
+      break;
+   }
+
+   case Chatter::HeardTheEnemy:
+      // where the noise came from (approximate heard spot), not a random "from the right"
+      if (m_lastEnemyOrigin.empty ()) {
+         return -1;
+      }
+      kind = CalloutKind::Heard;
+      pos = m_lastEnemyOrigin;
+      break;
+
    case Chatter::GoingToPlantBomb:
    case Chatter::PlantingBomb:
       // the bombsite it heads for, or where it stands when already planting

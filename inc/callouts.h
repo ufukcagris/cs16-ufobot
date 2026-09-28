@@ -22,6 +22,7 @@ CR_DECLARE_SCOPED_ENUM (CalloutKind,
    BombDrop, // dropped/found bomb's place
    Sniper, // seen sniper's place
    Plant, // bombsite the bot plants at (asite/bsite only)
+   Planted, // planted bomb's site: "bomb is planted at A"
    Count
 )
 
