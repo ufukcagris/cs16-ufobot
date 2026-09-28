@@ -393,6 +393,7 @@ void MessageDispatcher::netMsgBarTime () {
 
       // notify bots about defusing has started
       if (game.mapIs (MapFlags::Demolition) && gameState.isBombPlanted () && m_bot->m_team == Team::CT) {
+         m_bot->m_defuseStartTime = game.time ();
          bots.notifyBombDefuse ();
       }
    }

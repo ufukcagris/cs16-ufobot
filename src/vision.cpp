@@ -487,8 +487,12 @@ void Bot::setAimDirection () {
 
             return false;
          }
-         return isNodeValidForPredict (predictNode) && pathLength < cv_max_nodes_for_predict.as <int> ()
-            && numEnemiesNear (graph[predictNode].origin, 1024.0f) > 0;
+         // below hard difficulty rely on last known enemy position only, not on the live ones
+         const bool enemyNearPredict = m_difficulty >= Difficulty::Hard
+            ? numEnemiesNear (graph[predictNode].origin, 1024.0f) > 0
+            : !m_lastEnemyOrigin.empty () && m_lastEnemyOrigin.distanceSq (graph[predictNode].origin) < cr::sqrf (1024.0f);
+
+         return isNodeValidForPredict (predictNode) && pathLength < cv_max_nodes_for_predict.as <int> () && enemyNearPredict;
       };
 
       if (changePredictedEnemy) {

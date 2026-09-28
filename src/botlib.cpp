@@ -331,6 +331,13 @@ void Bot::setIdealReactionTimers (bool actual) {
       return;
    }
    m_idealReactionTime = rg (m_difficultyData->reaction[0], m_difficultyData->reaction[1]);
+
+   // campers and hiders anticipate an angle, so they react a bit faster
+   const auto tid = getCurrentTaskId ();
+
+   if (tid == Task::Camp || tid == Task::Hide) {
+      m_idealReactionTime *= 0.7f;
+   }
 }
 
 void Bot::updatePickups () {
@@ -1922,7 +1929,7 @@ void Bot::setConditions () {
          if (m_agressionLevel > 1.0f) {
             m_agressionLevel = 1.0f;
          }
-         m_radioPercent = cr::min (m_radioPercent - rg (1, 5), 15);
+         m_radioPercent = cr::max (m_radioPercent - rg (1, 5), 15);
 
          if (rg.chance (10)) {
             pushChatMessage (Chat::Kill);
@@ -3356,16 +3363,18 @@ void Bot::logic () {
 
    resetMovement ();
 
-   // increase reaction time
-   m_actualReactionTime += 0.3f;
+   // increase reaction time (0.3 per frame at the default 30 think fps)
+   m_actualReactionTime += 9.0f * m_frameInterval;
    m_movedDistance = kMinMovedDistance + 0.1f; // length of different vector (distance bot moved)
 
    if (m_actualReactionTime > m_idealReactionTime) {
       m_actualReactionTime = m_idealReactionTime;
    }
 
-   // bot could be blinded by flashbang or smoke, recover from it
-   m_viewDistance += 3.0f;
+   // bot could be blinded by flashbang or smoke, recover from it (full view in ~3 seconds)
+   if (m_blindTime < game.time ()) {
+      m_viewDistance += 1500.0f * m_frameInterval;
+   }
 
    if (m_viewDistance > m_maxViewDistance) {
       m_viewDistance = m_maxViewDistance;
@@ -3713,21 +3722,21 @@ void Bot::takeDamage (edict_t *inflictor, int damage, int armor, int bits) {
       }
       else {
          // increase radio percent
-         m_radioPercent = cr::max (m_radioPercent + 1, 90);
+         m_radioPercent = cr::min (m_radioPercent + 1, 90);
 
          // attacked by an enemy
          if (m_healthValue > 60.0f) {
             m_agressionLevel += 0.1f;
 
             if (m_agressionLevel > 1.0f) {
-               m_agressionLevel += 1.0f;
+               m_agressionLevel = 1.0f;
             }
          }
          else {
             m_fearLevel += 0.03f;
 
             if (m_fearLevel > 1.0f) {
-               m_fearLevel += 1.0f;
+               m_fearLevel = 1.0f;
             }
          }
          clearTask (Task::Camp);
@@ -3759,17 +3768,16 @@ void Bot::takeBlind (int alpha) {
    // this function gets called by network message handler, when screenfade message get's send
    // it's used to make bot blind from the grenade.
 
-   m_viewDistance = rg (10.0f, 20.0f);
-
    // do not take in effect some unique map effects on round start
-   if (gameState.getRoundStartTime () + 5.0f < game.time ()) {
-      m_viewDistance = m_maxViewDistance;
+   if (gameState.getRoundStartTime () + 5.0f > game.time ()) {
+      return;
    }
    m_blindTime = game.time () + static_cast <float> (alpha - 180) / 16.0f;
 
    if (m_blindTime < game.time ()) {
       return;
    }
+   m_viewDistance = rg (10.0f, 20.0f); // recovers gradually once blind time is over
    m_enemy = nullptr;
 
    if (m_difficulty <= Difficulty::Normal) {
@@ -4101,11 +4109,11 @@ bool Bot::isOutOfBombTimer () {
    const float reachTime = graph.calculateTravelTime (pev->maxspeed, m_pathOrigin, bombOrigin);
 
    // for counter-terrorist check alos is we have time to reach position plus average defuse time
-   if ((timeLeft < reachTime + 8.0f && !m_hasDefuser && !hasTeammatesWithDefuserKit) || (timeLeft < reachTime + 4.0f && m_hasDefuser)) {
+   if ((timeLeft < reachTime + 10.0f && !m_hasDefuser && !hasTeammatesWithDefuserKit) || (timeLeft < reachTime + 5.0f && m_hasDefuser)) {
       return true;
    }
 
-   if (m_hasProgressBar && isOnFloor () && ((m_hasDefuser ? 10.0f : 15.0f) > gameState.getBombTimeLeft ())) {
+   if (m_hasProgressBar && isOnFloor () && ((m_hasDefuser ? 5.0f : 10.0f) - (game.time () - m_defuseStartTime) > gameState.getBombTimeLeft ())) {
       return true;
    }
    return false; // return false otherwise
@@ -4117,6 +4125,7 @@ void Bot::updateHearing () {
    }
    m_hearedEnemy = nullptr;
    float nearestDistanceSq = kInfiniteDistance;
+   Vector heardPos {};
 
    // setup potential visibility set from engine
    auto set = game.getVisibilitySet (this, false);
@@ -4146,6 +4155,7 @@ void Bot::updateHearing () {
       if (distanceSq < nearestDistanceSq) {
          m_hearedEnemy = client.ent;
          nearestDistanceSq = distanceSq;
+         heardPos = client.noise.pos;
       }
    }
 
@@ -4170,12 +4180,10 @@ void Bot::updateHearing () {
          pushChatterMessage (Chatter::HeardTheEnemy);
       }
 
+      // sounds are localized only roughly: error grows with distance, and more for less skilled bots
       auto getHeardOriginWithError = [&] () -> Vector {
-         if (nearestDistanceSq > cr::sqrf (384.0f)) {
-            return m_hearedEnemy->v.origin;
-         }
-         auto error = kSprayDistance * cr::powf (nearestDistanceSq, 0.5f) / 2048.0f;
-         auto origin = m_hearedEnemy->v.origin;
+         const float error = cr::sqrtf (nearestDistanceSq) * (0.04f + 0.03f * static_cast <float> (Difficulty::Expert - m_difficulty));
+         auto origin = heardPos;
 
          origin.x = origin.x + rg (-error, error);
          origin.y = origin.y + rg (-error, error);
@@ -4202,7 +4210,7 @@ void Bot::updateHearing () {
             // if bot had an enemy but the heard one is nearer, take it instead
             const float distanceSq = m_lastEnemyOrigin.distanceSq (pev->origin);
 
-            if (distanceSq > m_hearedEnemy->v.origin.distanceSq (pev->origin) && m_seeEnemyTime + 1.0f < game.time ()) {
+            if (distanceSq > nearestDistanceSq && m_seeEnemyTime + 1.0f < game.time ()) {
                m_lastEnemy = m_hearedEnemy;
                m_lastEnemyOrigin = getHeardOriginWithError ();
             }
@@ -4212,32 +4220,22 @@ void Bot::updateHearing () {
          }
       }
 
-      // check if heard enemy can be seen
-      if (checkBodyPartsWithOffsets (m_hearedEnemy)) {
+      // hearing only gives the approximate position (m_lastEnemyOrigin), actually spotting the enemy
+      // is left to lookupEnemies (), so field of view, smoke, darkness and reaction time are respected
+
+      // skilled bots may shoot at the heard spot through penetrable obstacles
+      if (m_difficulty >= Difficulty::Hard
+         && cv_shoots_thru_walls
+         && m_lastEnemy == m_hearedEnemy
+         && rg.chance (m_difficultyData->hearThruPct)
+         && m_seeEnemyTime + 3.0f > game.time ()
+         && isPenetrableObstacle (m_lastEnemyOrigin)) {
+
          m_enemy = m_hearedEnemy;
-         m_lastEnemy = m_hearedEnemy;
-         m_lastEnemyOrigin = m_enemyOrigin;
+         m_enemyOrigin = m_lastEnemyOrigin;
 
-         m_states |= Sense::SeeingEnemy;
+         m_states |= (Sense::SeeingEnemy | Sense::SuspectEnemy);
          m_seeEnemyTime = game.time ();
-      }
-
-      // check if heard enemy can be shoot through some obstacle
-      else {
-         if (cv_shoots_thru_walls
-            && m_lastEnemy == m_hearedEnemy
-            && rg.chance (m_difficultyData->hearThruPct)
-            && m_seeEnemyTime + 3.0f > game.time ()
-            && isPenetrableObstacle (m_hearedEnemy->v.origin)) {
-
-            m_enemy = m_hearedEnemy;
-            m_lastEnemy = m_hearedEnemy;
-            m_enemyOrigin = m_hearedEnemy->v.origin;
-            m_lastEnemyOrigin = m_hearedEnemy->v.origin;
-
-            m_states |= (Sense::SeeingEnemy | Sense::SuspectEnemy);
-            m_seeEnemyTime = game.time ();
-         }
       }
    }
 }

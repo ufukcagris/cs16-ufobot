@@ -636,10 +636,6 @@ void Bot::camp_ () {
    }
    ignoreCollision ();
 
-   // half the reaction time if camping because you're more aware of enemies if camping
-   setIdealReactionTimers ();
-   m_idealReactionTime *= 0.5f;
-
    m_navTimeset = game.time ();
    m_timeCamping = game.time ();
 
@@ -721,10 +717,6 @@ void Bot::hide_ () {
    m_aimFlags |= AimFlags::Camp;
    m_checkTerrain = false;
    m_moveToGoal = false;
-
-   // half the reaction time if camping
-   setIdealReactionTimers ();
-   m_idealReactionTime *= 0.5f;
 
    m_navTimeset = game.time ();
    m_moveSpeed = 0.0f;
@@ -881,13 +873,13 @@ void Bot::plantBomb_ () {
 }
 
 void Bot::defuseBomb_ () {
-   const float fullDefuseTime = m_hasDefuser ? 7.0f : 12.0f;
+   const float fullDefuseTime = m_hasDefuser ? 5.0f : 10.0f;
    const float timeToBlowUp = gameState.getBombTimeLeft ();
 
    float defuseRemainingTime = fullDefuseTime;
 
    if (m_hasProgressBar /*&& isOnFloor ()*/) {
-      defuseRemainingTime = fullDefuseTime - game.time ();
+      defuseRemainingTime = fullDefuseTime - (game.time () - m_defuseStartTime);
    }
 
    const auto &bombPos = gameState.getBombOrigin ();
@@ -900,8 +892,8 @@ void Bot::defuseBomb_ () {
          if (bot->m_team == m_team && bot->m_isAlive) {
             auto defendPoint = graph.getFarest (bot->pev->origin);
 
-            startTask (Task::Camp, TaskPri::Camp, kInvalidNodeIndex, game.time () + rg (30.0f, 60.0f), true); // push camp task on to stack
-            startTask (Task::MoveToPosition, TaskPri::MoveToPosition, defendPoint, game.time () + rg (3.0f, 6.0f), true); // push move command
+            bot->startTask (Task::Camp, TaskPri::Camp, kInvalidNodeIndex, game.time () + rg (30.0f, 60.0f), true); // push camp task on to stack
+            bot->startTask (Task::MoveToPosition, TaskPri::MoveToPosition, defendPoint, game.time () + rg (3.0f, 6.0f), true); // push move command
          }
       }
       gameState.setBombOrigin (true);

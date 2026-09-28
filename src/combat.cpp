@@ -130,7 +130,7 @@ bool Bot::isEnemyNoTarget (edict_t *enemy) {
 }
 
 bool Bot::isEnemyInDarkArea (edict_t *enemy) const {
-   if (!cv_check_darkness && game.isNullEntity (enemy)) {
+   if (!cv_check_darkness || game.isNullEntity (enemy)) {
       return false;
    }
    const auto &v = enemy->v;
@@ -148,25 +148,23 @@ bool Bot::isEnemyInDarkArea (edict_t *enemy) const {
    if (llevel > 30.0f) {
       return false;
    }
-   bool enemySemiTransparent = false;
-
    const bool enemyHasGun = (v.weapons & kPrimaryWeaponMask) || (v.weapons & kSecondaryWeaponMask);
    const bool enemyIsAttacking = (v.button & IN_ATTACK) || (v.oldbuttons & IN_ATTACK);
    const bool enemyHasFlashlightEnabled = !!(v.effects & EF_DIMLIGHT);
 
-   if (!m_usesNVG && ((llevel < 3.0f && scolor > 50.0f) || (llevel < 25.0f && scolor <= 50.0f))
-      && !enemyHasFlashlightEnabled && (!enemyIsAttacking || !enemyHasGun)) {
+   // nightvision, flashlight or muzzle flash always reveals the enemy
+   if (m_usesNVG || enemyHasFlashlightEnabled || (enemyIsAttacking && enemyHasGun)) {
       return false;
    }
-   else if (((llevel < 10.0f && scolor > 50.0f) || (llevel < 30.0f && scolor <= 50.0f)
-      || (enemyIsAttacking && enemyHasGun))
-      && !m_usesNVG && !enemyHasFlashlightEnabled) {
-      enemySemiTransparent = true;
-   }
-   TraceResult result {};
-   game.testLine (getEyesPos (), v.origin, m_isCreature ? TraceIgnore::None : TraceIgnore::Everything, ent (), &result);
 
-   return (result.flFraction <= 1.0f && result.pHit == enemy && (m_usesNVG || !enemySemiTransparent));
+   // pitch dark, enemy is hidden
+   if ((llevel < 3.0f && scolor > 50.0f) || (llevel < 25.0f && scolor <= 50.0f)) {
+      return true;
+   }
+
+   // dim light, enemy is hidden only at some distance
+   return ((llevel < 10.0f && scolor > 50.0f) || (llevel < 30.0f && scolor <= 50.0f))
+      && v.origin.distanceSq (pev->origin) > cr::sqrf (1024.0f);
 }
 
 bool Bot::checkBodyParts (edict_t *target) {
@@ -544,6 +542,17 @@ bool Bot::lookupEnemies () {
          }
          else {
             m_enemySurpriseTime = m_actualReactionTime;
+
+            // an enemy popping up at the edge of view, or right after a kill, takes a bit longer to react to
+            const float surpriseScale = cr::clamp (1.25f - 0.25f * static_cast <float> (m_difficulty), 0.25f, 1.0f);
+
+            if (util.getConeDeviation (ent (), newEnemy->v.origin) < 0.707f) {
+               m_enemySurpriseTime += rg (0.15f, 0.3f) * surpriseScale;
+            }
+
+            if (m_lastVictimTime + 1.0f > game.time ()) {
+               m_enemySurpriseTime += rg (0.05f, 0.15f) * surpriseScale;
+            }
          }
          m_enemySurpriseTime += game.time ();
 
@@ -612,10 +621,12 @@ bool Bot::lookupEnemies () {
          return false;
       }
 
-      // if no enemy visible check if last one shoot able through wall
+      // if no enemy visible check if last one shoot able through wall (aim at last known spot, not the live origin)
       if (cv_shoots_thru_walls
+         && !m_lastEnemyOrigin.empty ()
+         && newEnemy->v.origin.distanceSq (m_lastEnemyOrigin) < cr::sqrf (128.0f) // do not spray an empty spot forever
          && rg.chance (m_difficultyData->seenThruPct)
-         && isPenetrableObstacle (newEnemy->v.origin)) {
+         && isPenetrableObstacle (m_lastEnemyOrigin)) {
 
          m_seeEnemyTime = game.time ();
 
@@ -624,7 +635,6 @@ bool Bot::lookupEnemies () {
 
          m_enemy = newEnemy;
          m_lastEnemy = newEnemy;
-         m_lastEnemyOrigin = newEnemy->v.origin;
 
          return true;
       }
@@ -657,7 +667,7 @@ bool Bot::lookupEnemies () {
 }
 
 Vector Bot::getBodyOffsetError (float distance) {
-   if (game.isNullEntity (m_enemy) || distance < kSprayDistanceX2) {
+   if (game.isNullEntity (m_enemy)) {
       return nullptr;
    }
 
@@ -675,7 +685,9 @@ Vector Bot::getBodyOffsetError (float distance) {
 
       m_aimErrorTime = game.time () + rg (0.4f, 0.8f);
    }
-   return m_aimLastError;
+
+   // error is smaller up close (40% at point blank, full at double spray distance), but never zero
+   return m_aimLastError * (0.4f + 0.6f * cr::min (distance / kSprayDistanceX2, 1.0f));
 }
 
 Vector Bot::getEnemyBodyOffset () {
@@ -731,19 +743,20 @@ Vector Bot::getEnemyBodyOffset () {
             headshotPct = 0;
          }
 
+         // decide head or body once per enemy acquisition, re-rolling every frame would lock the head almost instantly
+         if (m_enemyBodyPartSet != m_enemy) {
+            m_enemyBodyPartSet = m_enemy;
+            m_aimHead = rg.chance (m_difficultyData->headshotPct);
+         }
+
          // now check is our skill match to aim at head, else aim at enemy body
-         if (m_enemyBodyPartSet == m_enemy
-            || ((m_enemyBodyPartSet != m_enemy) && rg.chance (headshotPct))) {
+         if (m_aimHead && headshotPct > 0) {
 
             spot = headOrigin (m_enemy, distance);
 
             if (usesSniper ()) {
                spot.z -= pev->view_ofs.z * 0.35f;
             }
-
-            // set's the enemy shooting spot to head, if headshot pct allows, and use head for that
-            // enemy until new enemy is acquired, to prevent too shaky aiming
-            m_enemyBodyPartSet = m_enemy;
          }
          else {
             spot = m_enemy->v.origin;
@@ -775,10 +788,9 @@ Vector Bot::getEnemyBodyOffset () {
    }
    m_lastEnemyOrigin = spot;
 
-   // add some error to unskilled bots
-   if (m_difficulty < Difficulty::Normal) {
-      spot += getBodyOffsetError (distance);
-   }
+   // add some aim error (per-difficulty, from difficulty.cfg)
+   spot += getBodyOffsetError (distance);
+
    return spot;
 }
 
@@ -2269,6 +2281,13 @@ edict_t *Bot::setCorrectGrenadeVelocity (StringRef model) {
          // set the correct velocity for the grenade
          if (m_grenade.lengthSq () > 100.0f) {
             ent->v.velocity = m_grenade + (m_grenade * m_frameInterval * 4.0f);
+
+            // humans don't throw perfect nades, less skilled ones even less so
+            const float spread = 0.02f + 0.03f * static_cast <float> (Difficulty::Expert - m_difficulty);
+
+            ent->v.velocity.x *= rg (1.0f - spread, 1.0f + spread);
+            ent->v.velocity.y *= rg (1.0f - spread, 1.0f + spread);
+            ent->v.velocity.z *= rg (1.0f - spread, 1.0f + spread);
          }
          m_grenadeCheckTime = game.time () + 3.0f;
 
@@ -2352,7 +2371,7 @@ void Bot::checkGrenadesThrow () {
    }
 
    // too high to throw?
-   if (m_lastEnemy->v.origin.z > pev->origin.z + 500.0f) {
+   if (m_lastEnemyOrigin.z > pev->origin.z + 500.0f) {
       distanceSq = kInfiniteDistance;
    }
 
@@ -2382,12 +2401,12 @@ void Bot::checkGrenadesThrow () {
       // care about different grenades
       switch (grenadeToThrow) {
       case Weapon::Explosive:
-         if (mp_friendlyfire && numFriendsNear (m_lastEnemy->v.origin, 256.0f) > 0) {
+         if (mp_friendlyfire && numFriendsNear (m_lastEnemyOrigin, 256.0f) > 0) {
             allowThrowing = false;
          }
          else {
-            const auto radius = cr::max (192.0f, m_lastEnemy->v.velocity.length2d ());
-            const auto &pos = m_lastEnemy->v.velocity.get2d () + m_lastEnemy->v.origin;
+            const auto radius = 192.0f;
+            const auto &pos = m_lastEnemyOrigin;
 
             auto predicted = graph.getNearestInRadius (radius, pos, 12);
 
@@ -2431,7 +2450,7 @@ void Bot::checkGrenadesThrow () {
 
       case Weapon::Flashbang:
       {
-         const int nearest = graph.getNearest (m_lastEnemy->v.velocity.get2d () + m_lastEnemy->v.origin);
+         const int nearest = graph.getNearest (m_lastEnemyOrigin);
 
          if (nearest != kInvalidNodeIndex) {
             m_throw = graph[nearest].origin;

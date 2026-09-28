@@ -668,6 +668,7 @@ public:
    float m_enemyIgnoreTimer {}; // ignore enemy for some time
    float m_seeEnemyTime {}; // time bot sees enemy
    float m_enemySurpriseTime {}; // time of surprise
+   float m_defuseStartTime {}; // time the defuse progress bar appeared
    float m_idealReactionTime {}; // time of base reaction
    float m_actualReactionTime {}; // time of current reaction time
    float m_timeNextTracking {}; // time node index for tracking player is recalculated
@@ -719,6 +720,7 @@ public:
    bool m_hasC4 {}; // does bot has c4 bomb
    bool m_hasHostage {}; // does bot owns some hostages
    bool m_hasProgressBar {}; // has progress bar on a HUD
+   bool m_aimHead {}; // aim at head of m_enemyBodyPartSet (rolled once per enemy)
    bool m_jumpReady {}; // is double jump ready
    bool m_canSetAimDirection {}; // can choose aiming direction
    bool m_isEnemyReachable {}; // direct line to enemy
@@ -729,7 +731,7 @@ public:
    edict_t *m_doubleJumpEntity {}; // pointer to entity that request double jump
    edict_t *m_radioEntity {}; // pointer to entity issuing a radio command
    edict_t *m_enemy {}; // pointer to enemy entity
-   edict_t *m_enemyBodyPartSet {}; // pointer to last enemy body part was set to head
+   edict_t *m_enemyBodyPartSet {}; // enemy the head/body aim decision was rolled for
    edict_t *m_lastEnemy {}; // pointer to last enemy entity
    edict_t *m_lastVictim {}; // pointer to killed entity
    edict_t *m_trackingEdict {}; // pointer to last tracked player when camping/hiding
