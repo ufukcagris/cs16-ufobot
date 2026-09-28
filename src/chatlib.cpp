@@ -8,6 +8,7 @@
 #include <ufobot.h>
 
 ConVar cv_chat ("chat", "1", "Enables or disables bot chat functionality.");
+ConVar cv_chat_alive_reply_percent ("chat_alive_reply_percent", "20", "Chance that an alive bot replies to a human chat message (a third of it while fighting, never while an enemy is visible).", true, 0.0f, 100.0f);
 ConVar cv_chat_percent ("chat_percent", "30", "Bot's chance to send random dead chat when killed.", true, 0.0f, 100.0f);
 
 BotChatManager::BotChatManager () {
@@ -408,6 +409,11 @@ bool Bot::isReplyingToChat () {
             prepareChatMessage (replyText);
             pushMsgQueue (BotMsg::Say);
 
+            // alive bots have to type it first
+            if (m_isAlive) {
+               m_chatSendTime = game.time () + cr::clamp (1.0f + static_cast <float> (m_chatBuffer.length ()) * 0.07f + rg (0.0f, 0.5f), 1.5f, 5.0f);
+            }
+
             m_lastChatTime = game.time ();
             bots.setLastChatTimestamp (game.time ());
 
@@ -427,7 +433,24 @@ bool Bot::isReplyingToChat () {
 void Bot::checkForChat () {
    // say a text every now and then
 
-   if (m_isAlive || !cv_chat || game.is (GameFlags::CSDM)) {
+   if (!cv_chat || game.is (GameFlags::CSDM)) {
+      return;
+   }
+
+   // alive bots only reply to human chat (the chance was rolled when the text was captured)
+   if (m_isAlive) {
+      if (m_sayTextBuffer.entityIndex == -1) {
+         return;
+      }
+
+      // enemy in sight or someone already answered, forget about it
+      if ((m_states & Sense::SeeingEnemy) || bots.getLastChatTimestamp () + 5.0f > game.time ()) {
+         m_sayTextBuffer.entityIndex = -1;
+         m_sayTextBuffer.sayText.clear ();
+
+         return;
+      }
+      isReplyingToChat ();
       return;
    }
 

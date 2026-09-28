@@ -320,6 +320,13 @@ CR_DECLARE_SCOPED_ENUM (EcoLimit,
    ShieldGreater
 )
 
+// team buy decision for the round
+CR_DECLARE_SCOPED_ENUM (BuyMode,
+   Full = 0,
+   Force,
+   Eco
+)
+
 // defines for pickup items
 CR_DECLARE_SCOPED_ENUM (Pickup,
    None = 0,

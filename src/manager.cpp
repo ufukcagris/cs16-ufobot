@@ -64,7 +64,7 @@ BotManager::BotManager () {
 
    for (auto &td : m_teamData) {
       td.leaderChoosen = false;
-      td.positiveEco = true;
+      td.buyModeValid = false;
       td.lastRadioSlot = kInvalidRadioSlot;
       td.lastRadioTimestamp = 0.0f;
    }
@@ -850,6 +850,15 @@ bool BotManager::hasCustomCSDMSpawnEntities () {
 }
 
 void BotManager::setLastWinner (int winner) {
+   // count every round end only once (some round end messages may follow each other)
+   if (!gameState.isRoundOver ()) {
+      for (int team = 0; team < kGameTeamNum; ++team) {
+         auto &td = m_teamData[team];
+         td.lossStreak = team == winner ? 0 : cr::min (td.lossStreak + 1, 5);
+      }
+      m_teamData[Team::Terrorist].plantedLastRound = gameState.isBombPlanted ();
+      ++m_roundsPlayed;
+   }
    m_lastWinner = winner;
    gameState.setRoundOver (true);
 
@@ -1055,45 +1064,84 @@ Bot *BotManager::findHighestFragBot (int team) {
    return findBotByIndex (best.first);
 }
 
-void BotManager::updateTeamEconomics (int team, bool setTrue) {
-   // this function decides is players on specified team is able to buy primary weapons by calculating players
-   // that have not enough money to buy primary (with economics), and if this result higher 80%, player is can't
-   // buy primary weapons.
+void BotManager::updateTeamEconomics (int team, bool reset) {
+   // called on round start / game restart. the buy decision itself is made lazily in getTeamBuyMode (), because
+   // the round-start money is paid after the round start notification
 
-   auto &ecoStatus = m_teamData[team].positiveEco;
+   auto &td = m_teamData[team];
 
-   if (setTrue || !cv_economics_rounds) {
-      ecoStatus = true;
-      return; // don't check economics while economics disable
+   if (reset) {
+      td.lossStreak = 0;
+      td.plantedLastRound = false;
+      m_roundsPlayed = 0;
    }
+   td.buyModeValid = false;
+   td.newRoundReplies = 0;
+}
+
+int BotManager::decideTeamBuyMode (int team) const {
+   // the team decides together: full buy, force buy or save (eco), based on average bot money, loss bonus,
+   // round number and bomb plant bonus
+
+   if (!cv_economics_rounds || m_roundsPlayed == 0) {
+      return BuyMode::Full; // economics disabled or pistol round, everyone buys what he can
+   }
+   const int startMoney = mp_startmoney.as <int> ();
+   const auto &td = m_teamData[team];
    const auto econLimit = conf.getEconLimit ();
+   const int fullBuy = cv_economics_full_buy.as <int> ();
 
-   int numPoorPlayers = 0;
-   int numTeamPlayers = 0;
+   int money = 0;
+   int count = 0;
+   bool pistolRound = true;
 
-   // start calculating
+   // ponytail: human money isn't known to us, so the average is over bots only
    for (const auto &bot : m_bots) {
       if (bot->m_team == team) {
-         if (bot->m_moneyAmount <= econLimit[EcoLimit::PrimaryGreater]) {
-            ++numPoorPlayers;
-         }
-         ++numTeamPlayers; // update count of team
+         money += bot->m_moneyAmount;
+         pistolRound = pistolRound && bot->m_moneyAmount == startMoney;
+         ++count;
       }
    }
-   ecoStatus = true;
 
-   if (numTeamPlayers <= 1) {
-      return;
+   // nobody has earned anything yet (e.g. first round on a new map)
+   if (count == 0 || pistolRound) {
+      return BuyMode::Full;
    }
-   // if 80 percent of team have no enough money to purchase primary weapon
-   if ((numTeamPlayers * 80) / 100 <= numPoorPlayers) {
-      ecoStatus = false;
+   const int avg = money / count;
+
+   if (avg >= fullBuy) {
+      return BuyMode::Full;
    }
 
-   // winner must buy something!
-   if (m_lastWinner == team) {
-      ecoStatus = true;
+   // almost there, a rifle without the full kit is still a proper buy
+   if (avg + 500 >= fullBuy) {
+      return BuyMode::Force;
    }
+
+   // winner keeps the momentum with what it can afford (e.g. round two after a won pistol round)
+   if (m_lastWinner == team && avg >= econLimit[EcoLimit::PrimaryGreater]) {
+      return BuyMode::Force;
+   }
+
+   // cs 1.6 loss bonus if we lose again: 1400, +500 for every further consecutive loss, capped at 3000
+   int nextMoney = avg + cr::min (1400 + 500 * td.lossStreak, 3000);
+
+   // terrorists that got the plant last round will likely get the 800 plant bonus again
+   if (team == Team::Terrorist && td.plantedLastRound && game.mapIs (MapFlags::Demolition)) {
+      nextMoney += 800;
+   }
+
+   // saving now affords a full buy next round (e.g. round two after a lost pistol round)
+   if (nextMoney >= fullBuy) {
+      return BuyMode::Eco;
+   }
+
+   // loss bonus is (almost) maxed, saving gains little, so force if a primary is affordable
+   if (td.lossStreak >= 3 && avg >= econLimit[EcoLimit::PrimaryGreater]) {
+      return BuyMode::Force;
+   }
+   return BuyMode::Eco;
 }
 
 void BotManager::updateBotDifficulties () {
@@ -1200,7 +1248,6 @@ Bot::Bot (edict_t *bot, int difficulty, int personality, int team, int skin) {
 
    // initialize all the variables for this bot...
    m_notStarted = true; // hasn't joined game yet
-   m_forceRadio = false;
 
    m_index = clientIndex - 1;
    m_startAction = BotMsg::None;
@@ -1754,6 +1801,12 @@ void Bot::newRound () {
    m_timeLogoSpray = game.time () + rg (5.0f, 30.0f);
    m_spawnTime = game.time ();
    m_lastChatTime = game.time ();
+   m_chatSendTime = 0.0f;
+
+   m_buyMode = BuyMode::Full;
+   m_teamDropDone = false;
+   m_teamDropTarget = nullptr;
+   m_teamDropTime = 0.0f;
 
    m_timeCamping = 0.0f;
    m_campDirection = 0;
@@ -2017,6 +2070,18 @@ void BotManager::captureChatRadio (StringRef cmd, StringRef arg, edict_t *ent) {
          auto target = bots[client.ent];
 
          if (target != nullptr) {
+            // alive bots reply rarely, less in a fight, never with an enemy in sight
+            if (target->m_isAlive) {
+               auto percent = cv_chat_alive_reply_percent.as <int> ();
+
+               if (target->m_seeEnemyTime + 5.0f > game.time ()) {
+                  percent /= 3;
+               }
+
+               if ((target->m_states & Sense::SeeingEnemy) || !rg.chance (percent)) {
+                  continue;
+               }
+            }
             target->m_sayTextBuffer.entityIndex = game.indexOfPlayer (ent);
 
             if (strings.isEmpty (engfuncs.pfnCmd_Args ())) {

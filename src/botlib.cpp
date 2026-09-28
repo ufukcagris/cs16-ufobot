@@ -16,6 +16,7 @@ ConVar cv_jasonmode ("jasonmode", "0", "If enabled, all bots will be forced to u
 ConVar cv_radio_mode ("radio_mode", "2", "Allows bots to use radio or chatter.\nAllowed values: '0', '1', '2'.\nIf '0', radio and chatter is disabled.\nIf '1', only radio allowed.\nIf '2' chatter and radio allowed.", true, 0.0f, 2.0f);
 
 ConVar cv_economics_rounds ("economics_rounds", "1", "Specifies whether bots are able to use team economics, like not buying any weapons for the whole team to keep money for better guns.");
+ConVar cv_economics_full_buy ("economics_full_buy", "3700", "Average team money (and own money left after buying) considered enough for a full buy; used for team eco/force decisions and weapon drops to poor teammates.", true, 1000.0f, 16000.0f);
 ConVar cv_economics_disrespect_percent ("economics_disrespect_percent", "25", "Allows bots to ignore economics and buy weapons with disrespect to economics.", true, 0.0f, 100.0f);
 
 ConVar cv_check_darkness ("check_darkness", "1", "Allows or disallows the bot to check the environment for darkness, thus allowing or not allowing the use of flashlights or NVG.");
@@ -47,7 +48,7 @@ ConVar mp_buytime ("mp_buytime", nullptr, Var::GameRef, true, "1");
 ConVar mp_startmoney ("mp_startmoney", nullptr, Var::GameRef, true, "800");
 ConVar mp_footsteps ("mp_footsteps", nullptr, Var::GameRef);
 
-void Bot::pushMsgQueue (int message) {
+void Bot::pushMsgQueue (int message, int radio) {
    // this function put a message into the bot message queue
 
    if (message == BotMsg::Say) {
@@ -58,7 +59,11 @@ void Bot::pushMsgQueue (int message) {
          }
       }
    }
-   m_msgQueue.emplaceLast (message);
+   // same radio/chatter message queued right before, don't say it twice
+   if (message == BotMsg::Radio && !m_msgQueue.empty () && m_msgQueue.last ().first == message && m_msgQueue.last ().second == radio) {
+      return;
+   }
+   m_msgQueue.emplaceLast (message, radio);
 }
 
 void Bot::avoidGrenades () {
@@ -971,13 +976,8 @@ void Bot::pushRadioMessage (int message) {
    if (cv_radio_mode.as <int> () == 0 || m_numFriendsLeft == 0 || m_isCreature) {
       return;
    }
-   m_forceRadio = !game.is (GameFlags::HasBotVoice)
-      || !conf.hasChatterBank (message)
-      || cv_radio_mode.as <int> () != 2; // use radio instead voice
-
-   m_radioSelect = message;
    m_busyTime = game.time () + 1.0f; // talking on the radio
-   pushMsgQueue (BotMsg::Radio);
+   pushMsgQueue (BotMsg::Radio, message);
 }
 
 void Bot::pushChatterMessage (int message) {
@@ -988,15 +988,16 @@ void Bot::pushChatterMessage (int message) {
    }
    bool sendMessage = false;
 
-   // global & per-bot gaps; a timer further ahead than its gap is stale (map changed, time restarted)
-   static float nextTeamChatter = 0.0f;
+   // per-team & per-bot gaps; a timer further ahead than its gap is stale (map changed, time restarted)
+   static float nextTeamChatterTimes[kGameTeamNum] {};
+   auto &nextTeamChatter = nextTeamChatterTimes[m_team == Team::CT ? Team::CT : Team::Terrorist];
    const auto now = game.time ();
    const auto botGap = cv_chatter_gap.as <float> ();
    const auto teamGap = cv_chatter_team_gap.as <float> ();
 
    if ((m_nextChatterTime > now && m_nextChatterTime - now <= botGap)
       || (nextTeamChatter > now && nextTeamChatter - now <= teamGap)) {
-      return; // don't touch m_radioSelect, it may hold an already queued message
+      return;
    }
    auto messageRepeat = conf.getChatterMessageRepeatInterval (message);
 
@@ -1015,9 +1016,8 @@ void Bot::pushChatterMessage (int message) {
    if (!sendMessage) {
       return;
    }
-   m_radioSelect = message;
    m_busyTime = game.time () + 1.0f; // talking on the radio
-   pushMsgQueue (BotMsg::Radio);
+   pushMsgQueue (BotMsg::Radio, message);
 }
 
 void Bot::checkMsgQueue () {
@@ -1029,7 +1029,8 @@ void Bot::checkMsgQueue () {
    }
 
    // get message from deque
-   const auto state = m_msgQueue.popFront ();
+   const auto entry = m_msgQueue.popFront ();
+   const auto state = entry.first;
 
    // nothing to do?
    if (state == BotMsg::None || (state == BotMsg::Radio && (m_isCreature || game.is (GameFlags::FreeForAll)))) {
@@ -1104,9 +1105,10 @@ void Bot::checkMsgQueue () {
 
       break;
 
-   case BotMsg::Radio:
-      // leftover queue entry of an already sent message
-      if (m_radioSelect == kInvalidRadioSlot) {
+   case BotMsg::Radio: {
+      auto radioSelect = entry.second;
+
+      if (radioSelect == kInvalidRadioSlot) {
          break;
       }
       delayResponseTime = rg (1.0f, 3.0f);
@@ -1115,14 +1117,14 @@ void Bot::checkMsgQueue () {
       if (bots.getLastRadioTimestamp (m_team) + delayResponseTime < game.time ()) {
 
          // if same message like previous just do a yes/no
-         if (m_radioSelect != Radio::RogerThat && m_radioSelect != Radio::Negative) {
+         if (radioSelect != Radio::RogerThat && radioSelect != Radio::Negative) {
             // note: outer check already ensures timestamp + delay < time, so window must be wider than delay
-            if (m_radioSelect == bots.getLastRadio (m_team) && bots.getLastRadioTimestamp (m_team) + delayResponseTime * 3.0f > game.time ()) {
-               m_radioSelect = kInvalidRadioSlot;
+            if (radioSelect == bots.getLastRadio (m_team) && bots.getLastRadioTimestamp (m_team) + delayResponseTime * 3.0f > game.time ()) {
+               radioSelect = kInvalidRadioSlot;
             }
             else {
-               if (m_radioSelect != Radio::ReportingIn) {
-                  bots.setLastRadio (m_team, m_radioSelect);
+               if (radioSelect != Radio::ReportingIn) {
+                  bots.setLastRadio (m_team, radioSelect);
                }
                else {
                   bots.setLastRadio (m_team, kInvalidRadioSlot);
@@ -1130,25 +1132,24 @@ void Bot::checkMsgQueue () {
 
                for (const auto &bot : bots) {
                   if (pev != bot->pev && bot->m_team == m_team) {
-                     bot->m_radioOrder = m_radioSelect;
+                     bot->m_radioOrder = radioSelect;
                      bot->m_radioEntity = ent ();
                   }
                }
             }
          }
 
-         if (m_radioSelect != kInvalidRadioSlot) {
-            if ((m_radioSelect != Radio::ReportingIn && m_forceRadio)
-               || cv_radio_mode.as <int> () != 2
-               || !conf.hasChatterBank (m_radioSelect)
+         if (radioSelect != kInvalidRadioSlot) {
+            if (cv_radio_mode.as <int> () != 2
+               || !conf.hasChatterBank (radioSelect)
                || !game.is (GameFlags::HasBotVoice)) {
 
-               auto radioSlot = m_radioSelect;
+               auto radioSlot = radioSelect;
 
-               if (m_radioSelect < Radio::GoGoGo) {
+               if (radioSelect < Radio::GoGoGo) {
                   issueCommand ("radio1");
                }
-               else if (m_radioSelect < Radio::RogerThat) {
+               else if (radioSelect < Radio::RogerThat) {
                   radioSlot -= Radio::GoGoGo - 1;
                   issueCommand ("radio2");
                }
@@ -1160,21 +1161,25 @@ void Bot::checkMsgQueue () {
                // select correct menu item for this radio message
                issueCommand ("menuselect %d", radioSlot);
             }
-            else if (m_radioSelect != Radio::ReportingIn) {
-               instantChatter (m_radioSelect);
+            else if (radioSelect != Radio::ReportingIn) {
+               instantChatter (radioSelect);
             }
          }
-         m_radioSelect = kInvalidRadioSlot; // sent, so leftover queue entries are no-ops
-         m_forceRadio = false; // reset radio to voice
          bots.setLastRadioTimestamp (m_team, game.time ()); // store last radio usage
       }
       else {
-         pushMsgQueue (BotMsg::Radio);
+         pushMsgQueue (BotMsg::Radio, radioSelect); // keep the payload, retry later
       }
       break;
+   }
 
       // team independent saytext
    case BotMsg::Say:
+      // alive reply waits for its typing delay
+      if (m_chatSendTime > game.time ()) {
+         m_msgQueue.emplaceLast (state, entry.second);
+         return;
+      }
       sendToChat (m_chatBuffer, false);
       break;
 
@@ -1332,7 +1337,7 @@ void Bot::buyStuff () {
    const auto tab = conf.getRawWeapons ();
 
    const bool isPistolMode = tab[25].teamStandard == -1 && tab[3].teamStandard == 2;
-   const bool teamHasGoodEconomics = bots.getTeamEconomics (m_team);
+   const int *econLimit = conf.getEconLimit ();
 
    // do this, because xash engine is not capable to run all the features goldsrc, but we have cs 1.6 on it, so buy table must be the same
    const bool isOldGame = game.is (GameFlags::Legacy);
@@ -1340,9 +1345,27 @@ void Bot::buyStuff () {
    const bool hasDefaultPistols = (pev->weapons & (cr::bit (Weapon::USP) | cr::bit (Weapon::Glock18)));
    const bool isFirstRound = m_moneyAmount == mp_startmoney.as <int> ();
 
+   // follow the team buy decision, with a bit of personality
+   if (m_buyState == BuyState::PrimaryWeapon && !m_teamDropDone) {
+      m_buyMode = bots.getTeamBuyMode (m_team);
+
+      if (m_buyMode == BuyMode::Eco && m_personality == Personality::Rusher && m_moneyAmount >= econLimit[EcoLimit::PrimaryGreater] + 500 && rg.chance (30)) {
+         m_buyMode = BuyMode::Force;
+      }
+      else if (m_buyMode == BuyMode::Force && m_personality == Personality::Careful && rg.chance (35)) {
+         m_buyMode = BuyMode::Eco;
+      }
+
+      // well-off bot buys anyway, the team saving doesn't apply to him
+      if (m_moneyAmount >= cv_economics_full_buy.as <int> () + 2000) {
+         m_buyMode = BuyMode::Full;
+      }
+   }
+   const bool isEco = m_buyMode == BuyMode::Eco;
+
    switch (m_buyState) {
    case BuyState::PrimaryWeapon: // if no primary weapon and bot has some money, buy a primary weapon
-      if ((!hasShield () && !hasPrimaryWeapon () && teamHasGoodEconomics) || (teamHasGoodEconomics && canReplaceWeapon ())) {
+      if ((!hasShield () && !hasPrimaryWeapon () && !isEco) || (m_buyMode == BuyMode::Full && canReplaceWeapon ())) {
          int moneySave = 0;
 
          do {
@@ -1380,7 +1403,7 @@ void Bot::buyStuff () {
                continue;
             }
 
-            const int *limit = conf.getEconLimit ();
+            const int *limit = econLimit;
             int prostock = 0;
 
             const int disrespectEconomicsPct = 100 - cv_economics_disrespect_percent.as <int> ();
@@ -1471,8 +1494,8 @@ void Bot::buyStuff () {
             // save money for grenade for example?
             moneySave = rg (500, 1000);
 
-            if (bots.getLastWinner () == m_team) {
-               moneySave = 0;
+            if (bots.getLastWinner () == m_team || m_buyMode == BuyMode::Force) {
+               moneySave = 0; // force buy spends everything
             }
 
             if (selectedWeapon->price <= (m_moneyAmount - moneySave)) {
@@ -1517,14 +1540,13 @@ void Bot::buyStuff () {
 
    case BuyState::ArmorVestHelm: // if armor is damaged and bot has some money, buy some armor
       if (pev->armorvalue < rg (50.0f, 80.0f)
-         && teamHasGoodEconomics
-         && (isPistolMode || (teamHasGoodEconomics && hasPrimaryWeapon ()))) {
+         && (isPistolMode || hasPrimaryWeapon () || isEco)) {
 
-         // if bot is rich, buy kevlar + helmet, else buy a single kevlar
-         if (m_moneyAmount > 1500 && !isWeaponRestricted (Weapon::ArmorHelm)) {
+         // if bot is rich, buy kevlar + helmet, else buy a single kevlar (eco: vest only, and only if money stays)
+         if (!isEco && m_moneyAmount > 1500 && !isWeaponRestricted (Weapon::ArmorHelm)) {
             issueCommand ("buyequip;menuselect 2");
          }
-         else if (!isWeaponRestricted (Weapon::Armor)) {
+         else if ((!isEco || m_moneyAmount >= 1650) && !isWeaponRestricted (Weapon::Armor)) {
             issueCommand ("buyequip;menuselect 1");
          }
       }
@@ -1534,6 +1556,7 @@ void Bot::buyStuff () {
       if (isPistolMode
          || (isFirstRound && hasDefaultPistols && rg.chance (60))
          || (hasDefaultPistols && bots.getLastWinner () == m_team && m_moneyAmount > rg (2000, 3000))
+         || (isEco && hasDefaultPistols && m_moneyAmount > rg (1500, 2200) && rg.chance (40))
          || (hasPrimaryWeapon () && hasDefaultPistols && m_moneyAmount > rg (7500, 9000))) {
 
          do {
@@ -1622,7 +1645,14 @@ void Bot::buyStuff () {
 
    case BuyState::Grenades: // if bot has still some money, choose if bot should buy a grenade or not
 
-      if (teamHasGoodEconomics) {
+      if (isEco) {
+         // eco: a flashbang at most
+         if (conf.chanceToBuyGrenade (1) && m_moneyAmount >= 1500 && rg.chance (40) && !isWeaponRestricted (Weapon::Flashbang)) {
+            issueCommand ("buyequip");
+            issueCommand ("menuselect 3");
+         }
+      }
+      else {
          // buy a he grenade
          if (conf.chanceToBuyGrenade (0) && m_moneyAmount >= 400 && !isWeaponRestricted (Weapon::Explosive)) {
             issueCommand ("buyequip");
@@ -1660,7 +1690,7 @@ void Bot::buyStuff () {
       break;
 
    case BuyState::NightVision:
-      if (teamHasGoodEconomics && m_moneyAmount > 2500 && !m_hasNVG && rg.chance (30) && m_path) {
+      if (m_buyMode == BuyMode::Full && m_moneyAmount > 2500 && !m_hasNVG && rg.chance (30) && m_path) {
          const float skyColor = illum.getSkyColor ();
          const float lightLevel = m_path->light;
 
@@ -2659,7 +2689,10 @@ void Bot::checkRadioQueue () {
       break;
 
    case Chatter::NewRound:
-      pushChatterMessage (Chatter::YouHeardTheMan);
+      // no chorus: only a chance, and at most a couple of bots per team each round
+      if (rg.chance (30) && bots.allowNewRoundReply (m_team)) {
+         pushChatterMessage (Chatter::YouHeardTheMan);
+      }
       break;
 
    case Radio::TakingFireNeedAssistance:
@@ -3222,6 +3255,7 @@ void Bot::logicDuringFreezetime () {
 
    updateLookAngles ();
    runMovement ();
+   checkTeamDrop ();
 
    if (m_changeViewTime > game.time ()) {
       return;
@@ -3924,6 +3958,84 @@ void Bot::dropWeaponForUser (edict_t *user, bool discardC4) {
          pushMsgQueue (BotMsg::Buy);
          m_nextBuyTime = game.time ();
       }
+   }
+}
+
+void Bot::checkTeamDrop () {
+   // a rich bot drops his rifle for a poor nearby teammate at the end of freeze time and buys himself a new one
+
+   if (!game.isNullEntity (m_teamDropTarget)) {
+      auto target = m_teamDropTarget;
+
+      // he got a primary meanwhile (bought or picked up), nothing to do
+      if (!game.isAliveEntity (target) || (target->v.weapons & kPrimaryWeaponMask)) {
+         m_teamDropTarget = nullptr;
+         return;
+      }
+      m_lookAt = target->v.origin; // throw it to his feet
+      m_changeViewTime = m_teamDropTime + 0.5f;
+
+      if (m_teamDropTime < game.time ()) {
+         m_teamDropTarget = nullptr;
+         m_buyMode = BuyMode::Full; // rebuy for ourselves regardless of the team decision
+
+         dropWeaponForUser (target, false);
+      }
+      return;
+   }
+   const int fullBuy = cv_economics_full_buy.as <int> ();
+
+   // only once per round, only when rich after own buy, and late in freeze time so humans had time to buy
+   if (m_teamDropDone
+      || !m_buyingFinished
+      || !m_inBuyZone
+      || !cv_botbuy
+      || !cv_economics_rounds
+      || !hasPrimaryWeapon ()
+      || hasShield ()
+      || m_moneyAmount < fullBuy
+      || gameState.getRoundStartTime () - 2.0f > game.time ()) {
+      return;
+   }
+   edict_t *target = nullptr;
+   bool targetIsHuman = false;
+   float nearestDistanceSq = cr::sqrf (400.0f);
+
+   for (const auto &client : util.getClients ()) {
+      if (!(client.flags & ClientFlags::Used)
+         || !(client.flags & ClientFlags::Alive)
+         || client.team != m_team
+         || client.ent == ent ()
+         || !client.ent
+         || (client.ent->v.weapons & kPrimaryWeaponMask)
+         || !(client.ent->v.weapons & kSecondaryWeaponMask)) {
+         continue; // only teammates with nothing but a pistol
+      }
+      auto bot = bots[client.ent];
+
+      // bots only after they are done buying, and only if they couldn't afford a full buy
+      if (bot != nullptr && (!bot->m_buyingFinished || bot->m_moneyAmount >= fullBuy)) {
+         continue;
+      }
+      const float distanceSq = client.origin.distanceSq (pev->origin);
+      const bool isHuman = bot == nullptr;
+
+      if (distanceSq > cr::sqrf (400.0f) || (targetIsHuman && !isHuman) || !seesEntity (client.origin)) {
+         continue;
+      }
+
+      // humans first, then the nearest one
+      if ((isHuman && !targetIsHuman) || distanceSq < nearestDistanceSq) {
+         target = client.ent;
+         targetIsHuman = isHuman;
+         nearestDistanceSq = distanceSq;
+      }
+   }
+
+   if (target != nullptr) {
+      m_teamDropDone = true;
+      m_teamDropTarget = target;
+      m_teamDropTime = game.time () + rg (0.4f, 0.8f); // turn to him first
    }
 }
 

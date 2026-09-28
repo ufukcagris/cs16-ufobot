@@ -32,6 +32,7 @@ private:
    float m_lastChatTime {}; // global chat time timestamp
 
    int m_lastWinner {}; // the team who won previous round
+   int m_roundsPlayed {}; // rounds played since game (re)start, 0 = pistol round
    int m_lastDifficulty {}; // last bots difficulty
    int m_bombSayStatus {}; // some bot is issued whine about bomb
    int m_numPreviousPlayers {}; // number of players in game im previous player check
@@ -93,7 +94,8 @@ public:
    void selectLeaders (int team, bool reset);
    void listBots ();
    void setWeaponMode (int selection);
-   void updateTeamEconomics (int team, bool setTrue = false);
+   void updateTeamEconomics (int team, bool reset = false);
+   int decideTeamBuyMode (int team) const;
    void updateBotDifficulties ();
    void balanceBotDifficulties ();
    void reset ();
@@ -117,8 +119,26 @@ public:
    bool isFrameSkipDisabled ();
 
 public:
-   bool getTeamEconomics (int team) const {
-      return m_teamData[team].positiveEco;
+   // team buy decision, made on first request of the round (after round-start money was paid)
+   int getTeamBuyMode (int team) {
+      if (team != Team::CT && team != Team::Terrorist) {
+         return BuyMode::Full;
+      }
+      auto &td = m_teamData[team];
+
+      if (!td.buyModeValid) {
+         td.buyMode = decideTeamBuyMode (team);
+         td.buyModeValid = true;
+      }
+      return td.buyMode;
+   }
+
+   // limits the "you heard the man" chorus to a couple of bots per team per round
+   bool allowNewRoundReply (int team) {
+      if (team != Team::CT && team != Team::Terrorist) {
+         return false;
+      }
+      return m_teamData[team].newRoundReplies++ < 2;
    }
 
    int32_t getLastWinner () const {

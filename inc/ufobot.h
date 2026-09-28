@@ -119,7 +119,11 @@ struct FrameDelay {
 // shared team data for bot
 struct BotTeamData {
    bool leaderChoosen {}; // is team leader choose thees round
-   bool positiveEco {};  // is team able to buy anything
+   bool buyModeValid {}; // buy mode decided for this round
+   bool plantedLastRound {}; // terrorists planted the bomb last round (plant bonus)
+   int32_t buyMode {}; // team buy decision for this round (full/force/eco)
+   int32_t lossStreak {}; // consecutive rounds lost (loss bonus)
+   int32_t newRoundReplies {}; // "you heard the man" replies this round
    float lastRadioTimestamp {}; // global radio time
    int32_t lastRadioSlot = { kInvalidRadioSlot }; // last radio message for team
 };
@@ -266,7 +270,6 @@ private:
    int m_campButtons {}; // buttons to press while camping
    int m_tryOpenDoor {}; // attempt's to open the door
    int m_liftState {}; // state of lift handling
-   int m_radioSelect {}; // radio entry
    int m_radioPercent {}; // radio usage percent (in response)
    int m_killsCount {}; // the kills count of a bot
    int m_rechoiceGoalCount {}; // multiple failed goals?
@@ -282,6 +285,11 @@ private:
    float m_timeDoorOpen {}; // time to next door open check
    float m_timeHitDoor {}; // specific time after hitting the door
    float m_lastChatTime {}; // time bot last chatted
+   float m_chatSendTime {}; // alive chat reply is sent after typing delay
+   float m_teamDropTime {}; // time to drop a weapon for poor teammate
+   int32_t m_buyMode {}; // own buy decision this round (team decision with personality variation)
+   bool m_teamDropDone {}; // already dropped a weapon for a teammate this round
+   edict_t *m_teamDropTarget {}; // teammate we're about to drop a weapon for
    float m_timeLogoSpray {}; // time bot last spray logo
    float m_knifeAttackTime {}; // time to rush with knife (at the beginning of the round)
    float m_duckDefuseCheckTime {}; // time to check for ducking for defuse
@@ -340,7 +348,6 @@ private:
    bool m_isStale {}; // bot is leaving server
    bool m_connectRefused {}; // server refused bot connection, do not add it to bots list
    bool m_isReloading {}; // bot is reloading a gun
-   bool m_forceRadio {}; // should bot use radio anyway?
    bool m_defendedBomb {}; // defend action issued
    bool m_defendHostage {}; // defend action issued
    bool m_duckDefuse {}; // should or not bot duck to defuse bomb
@@ -781,7 +788,7 @@ public:
    Personality m_personality {}; // bots type
    Array <BotTask> m_tasks {};
 
-   Deque <int32_t> m_msgQueue {};
+   Deque <Twin <int32_t, int32_t>> m_msgQueue {}; // message type and radio/chatter id
    Array <int32_t> m_goalHist {};
 
    FrameDelay m_thinkTimer {};
@@ -799,7 +806,7 @@ public:
    void newRound ();
    void resetPathSearchType ();
    void enteredBuyZone (int buyState);
-   void pushMsgQueue (int message);
+   void pushMsgQueue (int message, int radio = kInvalidRadioSlot);
    void prepareChatMessage (StringRef message);
    void checkForChat ();
    void showChatterIcon (bool show, bool disconnect = false) const;
@@ -812,6 +819,7 @@ public:
    void filterTasks ();
    void clearTasks ();
    void dropWeaponForUser (edict_t *user, bool discardC4);
+   void checkTeamDrop ();
    void sendToChat (StringRef message, bool teamOnly);
    void sendToChatLegacy (StringRef message, bool teamOnly);
    void pushChatMessage (int type, bool isTeamSay = false);
@@ -983,6 +991,8 @@ extern ConVar cv_difficulty;
 extern ConVar cv_attack_monsters;
 extern ConVar cv_pickup_custom_items;
 extern ConVar cv_economics_rounds;
+extern ConVar cv_economics_full_buy;
+extern ConVar cv_chat_alive_reply_percent;
 extern ConVar cv_shoots_thru_walls;
 extern ConVar cv_debug;
 extern ConVar cv_debug_goal;
