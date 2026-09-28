@@ -1060,7 +1060,15 @@ void Bot::moveToGoal () {
       game.testHull (src, dst, TraceIgnore::Monsters, head_hull, ent (), &tr);
 
       if (cr::fequal (tr.flFraction, 1.0f)) {
-         pressDuck = false;
+         // headroom at the node itself isn't enough: tunnel mouths are often lower than the node
+         // (telemetry: bots stood at crouch-tunnel entrances until a random unstuck duck), so also
+         // require standing room right in front of the bot on the way to the node
+         auto dir = (m_pathOrigin - pev->origin).normalize2d_apx ();
+         game.testHull (pev->origin, pev->origin + dir * 48.0f, TraceIgnore::Monsters, human_hull, ent (), &tr);
+
+         if (cr::fequal (tr.flFraction, 1.0f)) {
+            pressDuck = false;
+         }
       }
 
       // press duck if not canceled by visibility count check only and it's end of the route
