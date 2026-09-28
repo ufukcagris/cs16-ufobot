@@ -559,6 +559,7 @@ private:
    void sendChatterSound (const ChatterItem &item) const;
    bool isChatterGapOpen () const;
    void markChatterGap ();
+   int32_t pickLocationCallout (int message);
    void update ();
    void runMovement ();
    void checkSpawnConditions ();

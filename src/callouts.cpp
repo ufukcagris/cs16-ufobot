@@ -15,7 +15,7 @@ namespace {
    constexpr float kBotZoneGap = 12.0f; // same zone called by the same bot
    constexpr int kDirectionSteps = 4; // links followed along enemy velocity
 
-   const char *kKindNames[] = { "one", "two", "many", "heard", "bomber" };
+   const char *kKindNames[] = { "one", "two", "many", "heard", "bomber", "here", "clear", "help", "bombdrop", "sniper", "plant" };
    static_assert (static_cast <int> (sizeof (kKindNames) / sizeof (kKindNames[0])) == CalloutKind::Count, "callout kinds out of sync");
 
    bool isValidZoneId (StringRef id) {
@@ -296,4 +296,11 @@ int32_t BotCallouts::pick (int team, int botIndex, int32_t zoneIndex, edict_t *e
       zone.botTime[botIndex] = now;
    }
    return id;
+}
+
+int32_t BotCallouts::pickKind (int32_t zone, int kind) {
+   if (zone < 0 || zone >= static_cast <int32_t> (m_zones.length ()) || kind < 0 || kind >= CalloutKind::Count) {
+      return -1;
+   }
+   return pickFrom (m_zones[zone].kinds[kind]);
 }

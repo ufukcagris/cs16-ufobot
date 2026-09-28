@@ -1042,6 +1042,74 @@ bool Bot::pushCallout (edict_t *enemy, const Vector &pos, bool heard) {
    return true;
 }
 
+int32_t Bot::pickLocationCallout (int message) {
+   // location version of a generic radio/chatter line (callout sound id), -1 = keep the generic line
+   if (callouts.empty () || !m_isAlive || pev->deadflag == DEAD_DYING || game.is (GameFlags::FreeForAll)) {
+      return -1;
+   }
+   int kind = CalloutKind::Count;
+   Vector pos = pev->origin; // most lines are about the bot's own place
+
+   switch (message) {
+   case Radio::ImInPosition:
+   case Chatter::ReportingIn:
+   case Chatter::Camping:
+   case Chatter::SeekingEnemies:
+   case Chatter::GoingToCamp:
+   case Chatter::DefendingBombsite:
+   case Chatter::GuardingPlantedC4:
+   case Chatter::GoingToGuardDroppedC4:
+   case Chatter::GuardingVIPSafety:
+   case Chatter::GuardingEscapeZone:
+      kind = CalloutKind::Here;
+      break;
+
+   case Radio::SectorClear:
+   case Chatter::Nothing:
+      kind = CalloutKind::Clear;
+      break;
+
+   case Radio::TakingFireNeedAssistance:
+   case Radio::NeedBackup:
+   case Chatter::PinnedDown:
+      kind = CalloutKind::Help;
+      break;
+
+   case Chatter::FoundC4:
+      if (m_pickupType != Pickup::DroppedC4 || game.isNullEntity (m_pickupItem)) {
+         return -1;
+      }
+      kind = CalloutKind::BombDrop;
+      pos = m_pickupItem->v.origin;
+      break;
+
+   case Chatter::SniperWarning:
+      // only about a sniper the bot actually sees
+      if (!(m_states & Sense::SeeingEnemy) || game.isNullEntity (m_enemy) || !(m_enemy->v.weapons & kSniperWeaponMask)) {
+         return -1;
+      }
+      kind = CalloutKind::Sniper;
+      pos = m_enemy->v.origin;
+      break;
+
+   case Chatter::GoingToPlantBomb:
+   case Chatter::PlantingBomb: {
+      // the bombsite it heads for, or where it stands when already planting
+      kind = CalloutKind::Plant;
+      const auto goal = getCurrentTaskId () == Task::Normal ? getTask ()->data : kInvalidNodeIndex;
+
+      if (graph.exists (goal) && (graph[goal].flags & NodeFlag::Goal)) {
+         pos = graph[goal].origin;
+      }
+      break;
+   }
+
+   default:
+      return -1;
+   }
+   return callouts.pickKind (callouts.zoneOf (pos), kind);
+}
+
 void Bot::pushChatterMessage (int message) {
    // this function inserts the voice message into the message queue (mostly same as above)
 
@@ -1091,6 +1159,18 @@ void Bot::checkMsgQueue () {
       return;
    }
    float delayResponseTime = 0.0f;
+
+   auto playCallout = [this] (int32_t id) {
+      if (!callouts.valid (id)) {
+         return;
+      }
+      const auto &sound = callouts.sound (id);
+
+      if (telemetry.on ()) {
+         telemetry.event (ent (), "callout", "\"zone\":\"%s\",\"kind\":\"%s\",\"file\":\"%s\"", sound.zone.chars (), BotCallouts::kindName (sound.kind), sound.name.chars ());
+      }
+      sendChatterSound ({ sound.name, 0.0f, sound.duration });
+   };
 
    switch (state) {
    case BotMsg::Buy: // general buy message
@@ -1216,7 +1296,15 @@ void Bot::checkMsgQueue () {
                issueCommand ("menuselect %d", radioSlot);
             }
             else if (radioSelect != Radio::ReportingIn) {
-               instantChatter (radioSelect);
+               // same radio/behaviour, but say where if the map has a location line for it
+               const auto calloutId = pickLocationCallout (radioSelect);
+
+               if (calloutId >= 0) {
+                  playCallout (calloutId);
+               }
+               else {
+                  instantChatter (radioSelect);
+               }
             }
          }
          bots.setLastRadioTimestamp (m_team, game.time ()); // store last radio usage
@@ -1228,13 +1316,8 @@ void Bot::checkMsgQueue () {
    }
 
    case BotMsg::Callout:
-      if (m_isAlive && callouts.valid (entry.second)) {
-         const auto &sound = callouts.sound (entry.second);
-
-         if (telemetry.on ()) {
-            telemetry.event (ent (), "callout", "\"zone\":\"%s\",\"kind\":\"%s\",\"file\":\"%s\"", sound.zone.chars (), BotCallouts::kindName (sound.kind), sound.name.chars ());
-         }
-         sendChatterSound ({ sound.name, 0.0f, sound.duration });
+      if (m_isAlive) {
+         playCallout (entry.second);
       }
       break;
 

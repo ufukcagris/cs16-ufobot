@@ -16,6 +16,12 @@ CR_DECLARE_SCOPED_ENUM (CalloutKind,
    Many,
    Heard,
    Bomber,
+   Here, // own place: "waiting at long"
+   Clear, // own place: "long is clear"
+   Help, // own place: "pinned down at long"
+   BombDrop, // dropped/found bomb's place
+   Sniper, // seen sniper's place
+   Plant, // bombsite the bot plants at (asite/bsite only)
    Count
 )
 
@@ -65,6 +71,9 @@ public:
    // picks the sound id a bot should say about an enemy in zone (-1 = none, use generic chatter)
    // numSeen: enemies the bot sees in that zone, 0 = heard only; marks the dedupe timers on success
    int32_t pick (int team, int botIndex, int32_t zone, edict_t *enemy, int numSeen);
+
+   // random variant of zone's plain kind bank, no zone dedupe (the generic line it replaces already passed the gaps); -1 = none
+   int32_t pickKind (int32_t zone, int kind);
 
    bool empty () const {
       return m_zones.empty ();
