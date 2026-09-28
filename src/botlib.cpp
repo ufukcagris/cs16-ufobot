@@ -3361,6 +3361,7 @@ void Bot::checkSpawnConditions () {
 void Bot::logic () {
    // this function gets called each frame and is the core of all bot ai. from here all other subroutines are called
 
+   adoptPendingPath ();
    resetMovement ();
 
    // increase reaction time (0.3 per frame at the default 30 think fps)
@@ -3864,7 +3865,7 @@ void Bot::updatePracticeDamage (edict_t *attacker, int damage) {
 
    if (m_healthValue > 20.0f) {
       if (victimTeam == Team::Terrorist || victimTeam == Team::CT) {
-         practice.setDamage (victimIndex, victimIndex, victimIndex, cr::clamp (practice.getDamage (victimTeam, victimIndex, victimIndex), 0, kMaxDamageValue));
+         practice.setDamage (victimTeam, victimIndex, victimIndex, cr::clamp (practice.getDamage (victimTeam, victimIndex, victimIndex), 0, kMaxDamageValue));
       }
    }
    const auto updateDamage = game.isFakeClientEntity (attacker) ? 10 : 7;

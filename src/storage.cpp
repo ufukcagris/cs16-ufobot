@@ -169,7 +169,7 @@ template <typename U> bool BotStorage::load (SmallArray <U> &data, ExtenHeader *
       else {
 
          if (outOptions) {
-            outOptions = &hdr.options;
+            *outOptions = hdr.options;
          }
 
          // author of graph.. save

@@ -8,6 +8,8 @@
 #include <ufobot.h>
 
 int32_t BotPractice::getIndex (int32_t team, int32_t start, int32_t goal) {
+   MutexScopedLock lock (m_damageUpdateLock);
+
    if (!exists (team, start, goal)) {
       return kInvalidNodeIndex;
    }
@@ -23,10 +25,13 @@ void BotPractice::setIndex (int32_t team, int32_t start, int32_t goal, int32_t v
    if (!graph.exists (start) || !graph.exists (goal) || !graph.exists (value)) {
       return;
    }
+   MutexScopedLock lock (m_damageUpdateLock);
    m_data[{start, goal, team}].index = static_cast <int16_t> (value);
 }
 
 int32_t BotPractice::getValue (int32_t team, int32_t start, int32_t goal) {
+   MutexScopedLock lock (m_damageUpdateLock);
+
    if (!exists (team, start, goal)) {
       return 0;
    }
@@ -42,14 +47,20 @@ void BotPractice::setValue (int32_t team, int32_t start, int32_t goal, int32_t v
    if (!graph.exists (start) || !graph.exists (goal)) {
       return;
    }
+   MutexScopedLock lock (m_damageUpdateLock);
    m_data[{start, goal, team}].value = static_cast <int16_t> (value);
 }
 
-int32_t BotPractice::getDamage (int32_t team, int32_t start, int32_t goal) {
+int32_t BotPractice::getDamageUnlocked (int32_t team, int32_t start, int32_t goal) {
    if (!vistab.isReady () || !exists (team, start, goal)) {
       return 0;
    }
    return m_data[{start, goal, team}].damage;
+}
+
+int32_t BotPractice::getDamage (int32_t team, int32_t start, int32_t goal) {
+   MutexScopedLock lock (m_damageUpdateLock);
+   return getDamageUnlocked (team, start, goal);
 }
 
 void BotPractice::setDamage (int32_t team, int32_t start, int32_t goal, int32_t value) {
@@ -61,16 +72,15 @@ void BotPractice::setDamage (int32_t team, int32_t start, int32_t goal, int32_t 
    if (!graph.exists (start) || !graph.exists (goal)) {
       return;
    }
+   MutexScopedLock lock (m_damageUpdateLock);
    m_data[{start, goal, team}].damage = static_cast <int16_t> (value);
 }
 
 float BotPractice::getDamageEx (int32_t team, int32_t start, int32_t goal, bool addTeamHighestDamage) {
-   if (!m_damageUpdateLock.tryLock ()) {
-      return 0.0f;
-   }
-   ScopedUnlock <Mutex> unlock (m_damageUpdateLock);
+   // blocking lock, update () no longer holds it for long, so planners never see bogus zero costs
+   MutexScopedLock lock (m_damageUpdateLock);
 
-   auto damage = static_cast <float> (getDamage (team, start, goal));
+   auto damage = static_cast <float> (getDamageUnlocked (team, start, goal));
 
    if (addTeamHighestDamage) {
       damage += getHighestDamageForTeam <float> (team);
@@ -95,7 +105,16 @@ void BotPractice::syncUpdate () {
    }
    auto adjustValues = false;
 
-   MutexScopedLock lock (m_damageUpdateLock);
+   // ponytail: O(N^2) scan runs on a snapshot and is swapped in afterwards, so readers/writers are never blocked for long.
+   // damage recorded by the main thread during the scan is lost; merge instead of swap if that ever matters.
+   PracticeMap data {};
+   {
+      MutexScopedLock lock (m_damageUpdateLock);
+
+      for (const auto &[ds, pd] : m_data) {
+         data.insert (ds, pd);
+      }
+   }
 
    // get the most dangerous node for this position for both teams
    for (int team = Team::Terrorist; team < kGameTeamNum; ++team) {
@@ -106,10 +125,10 @@ void BotPractice::syncUpdate () {
          bestIndex = kInvalidNodeIndex;
 
          for (int j = 0; j < graphLength; ++j) {
-            if (i == j || !vistab.visible (i, j) || !exists (team, i, j)) {
+            if (i == j || !vistab.visible (i, j) || !data.exists ({ i, j, team })) {
                continue;
             }
-            const auto actDamage = getDamage (team, i, j);
+            const auto actDamage = static_cast <int32_t> (data[{i, j, team}].damage);
 
             if (actDamage > maxDamage) {
                maxDamage = actDamage;
@@ -122,7 +141,7 @@ void BotPractice::syncUpdate () {
          }
 
          if (graph.exists (bestIndex)) {
-            setIndex (team, i, i, bestIndex);
+            data[{i, i, team}].index = static_cast <int16_t> (bestIndex);
          }
       }
    }
@@ -134,14 +153,17 @@ void BotPractice::syncUpdate () {
       for (int team = Team::Terrorist; team < kGameTeamNum; ++team) {
          for (int i = 0; i < graphLength; ++i) {
             for (int j = 0; j < graphLength; ++j) {
-               if (i == j || !exists (team, i, j)) {
+               if (i == j || !data.exists ({ i, j, team })) {
                   continue;
                }
-               setDamage (team, i, j, cr::clamp (getDamage (team, i, j) - kHalfDamageVal, 0, kFullDamageVal));
+               auto &damage = data[{i, j, team}].damage;
+               damage = static_cast <int16_t> (cr::clamp (damage - kHalfDamageVal, 0, kFullDamageVal));
             }
          }
       }
    }
+   MutexScopedLock lock (m_damageUpdateLock);
+   m_data = cr::move (data);
 
    for (int team = Team::Terrorist; team < kGameTeamNum; ++team) {
       m_teamHighestDamage[team] = cr::clamp (m_teamHighestDamage[team] - kHalfDamageVal, 1, kFullDamageVal);
@@ -153,11 +175,14 @@ void BotPractice::save () {
       return; // no action
    }
    SmallArray <DangerSaveRestore> data {};
-   data.reserve (m_data.length ());
+   {
+      MutexScopedLock lock (m_damageUpdateLock);
+      data.reserve (m_data.length ());
 
-   // copy hash-map data to our vector
-   for (const auto &[ds, pd] : m_data) {
-      data.emplace (ds, pd);
+      // copy hash-map data to our vector
+      for (const auto &[ds, pd] : m_data) {
+         data.emplace (ds, pd);
+      }
    }
    bstor.save <DangerSaveRestore> (data);
 }
@@ -167,7 +192,7 @@ void BotPractice::syncLoad () {
       return; // no action
    }
    SmallArray <DangerSaveRestore> data {};
-   m_data.zap ();
+   PracticeMap loaded {};
 
    const bool dataLoaded = bstor.load <DangerSaveRestore> (data);
 
@@ -175,10 +200,12 @@ void BotPractice::syncLoad () {
    if (dataLoaded) {
       for (const auto &dsr : data) {
          if (dsr.data.damage > 0 || dsr.data.index != kInvalidNodeIndex || dsr.data.value > 0) {
-            m_data.insert (dsr.danger, dsr.data);
+            loaded.insert (dsr.danger, dsr.data);
          }
       }
    }
+   MutexScopedLock lock (m_damageUpdateLock);
+   m_data = cr::move (loaded);
 }
 
 void BotPractice::load () {

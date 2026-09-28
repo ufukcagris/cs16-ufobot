@@ -103,6 +103,7 @@ private:
    HeuristicFn m_gcalc {};
 
    int m_length {};
+   uint32_t m_noiseSeed {};
 
    Array <int> m_constructedPath {};
    Array <int> m_smoothedPath {};
@@ -137,6 +138,11 @@ public:
 
       m_constructedPath.shrink ();
       m_smoothedPath.shrink ();
+   }
+
+   // set seed for per-bot edge cost noise
+   void setNoiseSeed (uint32_t seed) {
+      m_noiseSeed = seed;
    }
 
    // set the g heuristic

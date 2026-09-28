@@ -1746,7 +1746,7 @@ bool BotGraph::convertOldFormat () {
                convertFromPOD (path, podpath);
 
                // more checks of node quality
-               if (path.number < 0 || path.number > header.pointNumber) {
+               if (path.number < 0 || path.number >= header.pointNumber) {
                   return false;
                }
                // add to node array
@@ -1917,7 +1917,20 @@ bool BotGraph::saveGraphData () {
 
    initNarrowPlaces ();
 
-   return bstor.save <Path> (m_paths, &exten, options);
+   // derived files are validated only by node count, so drop them if graph was edited (same-sized new graph can't reuse stale data)
+   const bool dropDerivedData = m_hasChanged;
+   const bool saved = bstor.save <Path> (m_paths, &exten, options);
+
+   if (saved && dropDerivedData) {
+      for (const auto type : { BotFile::Practice, BotFile::Vistable, BotFile::Pathmatrix }) {
+         const auto derived = bstor.buildPath (type);
+
+         if (plat.fileExists (derived.chars ())) {
+            plat.removeFile (derived.chars ());
+         }
+      }
+   }
+   return saved;
 }
 
 void BotGraph::saveOldFormat () {

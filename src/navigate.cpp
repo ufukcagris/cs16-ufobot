@@ -870,16 +870,15 @@ void Bot::checkTerrain (const Vector &dirNormal) {
          if (m_probeTime < game.time ()) {
             m_collStateIndex++;
 
-            if (m_collStateIndex <= kMaxCollideMoves) {
+            if (m_collStateIndex < kMaxCollideMoves) {
                m_probeTime = game.time () + randomProbeTime;
             }
-
-            if (m_collStateIndex > kMaxCollideMoves) {
+            else {
                resetCollision ();
             }
          }
 
-         if (m_collStateIndex <= kMaxCollideMoves) {
+         if (m_collStateIndex < kMaxCollideMoves) {
             switch (m_collideMoves[m_collStateIndex]) {
             case CollisionState::Jump:
                if ((isOnFloor () || isInWater ()) && !isOnLadder ()) {
@@ -1213,14 +1212,17 @@ bool Bot::updateNavigation () {
          }
          const auto distanceSq = client.origin.distanceSq (pev->origin);
 
-         if (distanceSq < cr::sqrf (192.0f)
+         if (m_ladderRepathTimer.elapsed ()
+            && distanceSq < cr::sqrf (192.0f)
             && cr::abs (client.origin.z - pev->origin.z) > 17.0f
             && seesEntity (client.origin)) {
 
             const auto prevNodeIndexX2 = m_previousNodes[2];
 
             if (graph.exists (prevNodeIndexX2)) {
+               m_ladderRepathTimer.start (2.0f); // don't re-plan every frame while the ladder is busy
                findPath (m_currentNodeIndex, prevNodeIndexX2, m_pathType);
+               break;
             }
          }
       }
@@ -1365,9 +1367,12 @@ bool Bot::updateNavigation () {
    }
    bool pathHasFlags = false;
 
-   // check if node has a special travel flags, so they need to be reached more precisely
+   // check if the link we're about to take has a special travel flags, so node need to be reached more precisely
+   // (without a path to follow, any flagged link counts)
+   const auto nextIndex = m_pathWalk.hasNext () ? m_pathWalk.next () : kInvalidNodeIndex;
+
    for (const auto &link : m_path->links) {
-      if (link.flags != 0) {
+      if (link.flags != 0 && (nextIndex == kInvalidNodeIndex || link.index == nextIndex)) {
          desiredDistanceSq = 0.0f;
          pathHasFlags = true;
 
@@ -1825,7 +1830,20 @@ bool Bot::updateLiftStates () {
 
 void Bot::clearSearchNodes () {
    m_pathWalk.clear ();
+   m_pendingPathReady = false;
    m_chosenGoalIndex = kInvalidNodeIndex;
+}
+
+void Bot::adoptPendingPath () {
+   // worker threads never touch m_pathWalk, finished paths are swapped in here on the main thread
+   if (!m_pendingPathReady || !m_pathFindLock.tryLock ()) {
+      return; // nothing new or worker still busy, retry next frame
+   }
+
+   if (m_pendingPathReady.exchange (false)) {
+      m_pathWalk.swap (m_pendingPathWalk);
+   }
+   m_pathFindLock.unlock ();
 }
 
 bool Bot::findNextBestNode () {
@@ -2022,10 +2040,10 @@ void Bot::findValidNode () {
                int neighbourValue = practice.getDamage (team, neighbour.index, neighbour.index);
                neighbourValue = cr::clamp (neighbourValue + 100, 0, kMaxDamageValue);
 
-               practice.setDamage (m_team, neighbour.index, neighbour.index, neighbourValue);
+               practice.setDamage (team, neighbour.index, neighbour.index, neighbourValue);
             }
          }
-         practice.setDamage (m_team, m_currentNodeIndex, m_currentNodeIndex, damageValue);
+         practice.setDamage (team, m_currentNodeIndex, m_currentNodeIndex, damageValue);
       }
       trySelectNewGoal ();
    }
@@ -2038,6 +2056,7 @@ int Bot::changeNodeIndex (int index) {
    m_previousNodes[4] = m_previousNodes[3];
    m_previousNodes[3] = m_previousNodes[2];
    m_previousNodes[2] = m_previousNodes[1];
+   m_previousNodes[1] = m_previousNodes[0];
    m_previousNodes[0] = m_currentNodeIndex;
 
    m_currentNodeIndex = index;
@@ -3427,20 +3446,20 @@ void Bot::findShortestPath (int srcIndex, int destIndex) {
    if (m_isStale) {
       return;
    }
-   clearSearchNodes ();
+   m_pendingPathWalk.clear (); // worker side, main thread adopts it later
 
    m_chosenGoalIndex = srcIndex;
    m_goalValue = 0.0f;
 
    bool success = planner.find (srcIndex, destIndex, [this] (int index) {
-      m_pathWalk.add (index);
-      return true;
+      return m_pendingPathWalk.add (index);
    });
 
    if (!success) {
       m_prevGoalIndex = kInvalidNodeIndex;
       getTask ()->data = kInvalidNodeIndex;
    }
+   m_pendingPathReady = true;
 }
 
 void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType) {
@@ -3520,21 +3539,23 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType) {
          m_planner->setG (PlannerHeuristic::gfunctionPathDist);
       }
    }
-   clearSearchNodes ();
+   m_pendingPathWalk.clear (); // worker side, main thread adopts it later
+
+   // same bot keeps its route preferences for the whole round, different bots differ
+   m_planner->setNoiseSeed (static_cast <uint32_t> (entindex ()) * 2654435761u ^ static_cast <uint32_t> (gameState.getRoundStartTime () * 10.0f));
 
    m_repathTimer.start (0.5f);
    m_chosenGoalIndex = srcIndex;
    m_goalValue = 0.0f;
 
    const auto result = m_planner->find (m_team, srcIndex, destIndex, [this] (int index) {
-      m_pathWalk.add (index);
-      return true;
+      return m_pendingPathWalk.add (index);
    });
 
    // view the results
    switch (result) {
    case AStarResult::Success:
-      m_pathWalk.reverse (); // reverse path for path follower
+      m_pendingPathWalk.reverse (); // reverse path for path follower
       break;
 
    case AStarResult::InternalError:
@@ -3553,6 +3574,7 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType) {
       }
       break;
    }
+   m_pendingPathReady = true; // publish result (possibly empty), findShortestPath already did for Failed
 }
 
 void Bot::findPath (int srcIndex, int destIndex, FindPath pathType /*= FindPath::Fast */) {

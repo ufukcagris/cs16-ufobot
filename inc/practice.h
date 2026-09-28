@@ -81,7 +81,9 @@ public:
    };
 
 private:
-   HashMap <DangerStorage, PracticeData> m_data {};
+   using PracticeMap = HashMap <DangerStorage, PracticeData>;
+
+   PracticeMap m_data {}; // guarded by m_damageUpdateLock
    int32_t m_teamHighestDamage[kGameTeamNum] {};
 
    // avoid concurrent access to practice
@@ -96,6 +98,9 @@ private:
       return m_data.exists ({ start, goal, team });
    }
    void syncUpdate ();
+
+   // caller must hold m_damageUpdateLock
+   int32_t getDamageUnlocked (int32_t team, int32_t start, int32_t goal);
 
 public:
    int32_t getIndex (int32_t team, int32_t start, int32_t goal);

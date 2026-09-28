@@ -1286,7 +1286,8 @@ Bot::Bot (edict_t *bot, int difficulty, int personality, int team, int skin) {
    m_planner = cr::makeUnique <AStarAlgo> (graph.length ());
 
    // init path walker
-   m_pathWalk.init (m_planner->getMaxLength ());
+   m_pathWalk.init (kMaxNodes); // a path may visit every node, graph can also grow while editing
+   m_pendingPathWalk.init (kMaxNodes);
 
    // init player models parts enumerator
    if (cv_use_hitbox_enemy_targeting) {
@@ -1649,6 +1650,7 @@ void Bot::newRound () {
    m_lostReachableNodeTimer.invalidate ();
    m_fixFallTimer.invalidate ();
    m_repathTimer.invalidate ();
+   m_ladderRepathTimer.invalidate ();
 
    for (auto &timer : m_chatterTimes) {
       timer = kMaxChatterRepeatInterval;

@@ -216,10 +216,29 @@ void GraphAnalyze::optimize () {
       if (indexes.length () >= kMaxNodeLinks) {
          const Vector &pos = smooth (indexes);
 
+         // sort descending, so erasing one node doesn't shift indexes we've yet to erase
+         for (size_t a = 0; a < indexes.length (); ++a) {
+            for (size_t b = a + 1; b < indexes.length (); ++b) {
+               if (indexes[b] > indexes[a]) {
+                  cr::swap (indexes[a], indexes[b]);
+               }
+            }
+         }
+
          for (const auto &index : indexes) {
             graph.erase (index);
+
+            // keep optimized marks in sync with shifted node numbers
+            for (int j = index; j + 1 < kMaxNodes; ++j) {
+               m_optimizedNodes[j] = m_optimizedNodes[j + 1];
+            }
+
+            // node i shifted down as well, don't skip the node that took it's place
+            if (index < i) {
+               --i;
+            }
          }
-         graph.add (NodeAddFlag::Normal, pos);
+         graph.add (NodeAddFlag::Normal, pos); // marks the merged node optimized (we're still analyzing)
       }
    }
 
@@ -232,42 +251,24 @@ void GraphAnalyze::optimize () {
 }
 
 void GraphAnalyze::cleanup () {
-   int connections = 0; // clean bad paths
-
-   for (auto i = 0; i < graph.length (); ++i) {
-      connections = 0;
+   // iterate backwards, erasing a node only shifts nodes that are already checked
+   for (auto i = graph.length () - 1; i >= 0; --i) {
+      auto connections = 0;
+      auto bad = graph[i].number != i || !graph.isConnected (i); // path number differs or nothing connects here
 
       for (const auto &link : graph[i].links) {
-         if (link.index != kInvalidNodeIndex) {
-            if (link.index > graph.length ()) {
-               graph.erase (i);
-            }
-            ++connections;
+         if (link.index == kInvalidNodeIndex) {
+            continue;
+         }
+         ++connections;
+
+         // bad link or links that points to itself
+         if (link.index < 0 || link.index >= graph.length () || link.index == i) {
+            bad = true;
          }
       }
 
-      // no connections
-      if (!connections) {
-         graph.erase (i);
-      }
-
-      // path number differs
-      if (graph[i].number != i) {
-         graph.erase (i);
-      }
-
-      for (const auto &link : graph[i].links) {
-         if (link.index != kInvalidNodeIndex) {
-            if (link.index >= graph.length () || link.index < -kInvalidNodeIndex) {
-               graph.erase (i);
-            }
-            else if (link.index == i) {
-               graph.erase (i);
-            }
-         }
-      }
-
-      if (!graph.isConnected (i)) {
+      if (bad || !connections) {
          graph.erase (i);
       }
    }
@@ -377,6 +378,11 @@ void GraphAnalyze::markGoals () {
             }
 
             if (ent->v.absmax.x < bb.x || ent->v.absmax.y < bb.y) {
+               continue;
+            }
+
+            // don't flag nodes on other floors (allow one player height of slack)
+            if (path.origin.z < ent->v.absmin.z - 72.0f || path.origin.z > ent->v.absmax.z + 72.0f) {
                continue;
             }
             path.flags |= type;

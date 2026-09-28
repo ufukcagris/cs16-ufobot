@@ -11,7 +11,7 @@ ConVar cv_path_heuristic_mode ("path_heuristic_mode", "0", "Selects the heuristi
 ConVar cv_path_floyd_memory_limit ("path_floyd_memory_limit", "6", "Limits the maximum Floyd-Warshall memory (megabytes). Uses Dijkstra if memory is exceeded.", true, 0.0, 32.0f);
 ConVar cv_path_dijkstra_simple_distance ("path_dijkstra_simple_distance", "1", "Uses simple distance path calculation instead of running a full Dijkstra path cycle. Used only when Floyd matrices are unavailable due to memory limits.");
 ConVar cv_path_astar_post_smooth ("path_astar_post_smooth", "0", "Enables post-smoothing for A*. Reduces zig-zags on paths at the cost of some CPU cycles.");
-ConVar cv_path_randomize_on_round_start ("path_randomize_on_round_start", "1", "Randomizes pathfinding on each round start.");
+ConVar cv_path_randomize_on_round_start ("path_randomize_on_round_start", "1", "Adds small per-bot, per-round noise (+-10%) to path costs, so bots don't all take identical routes.");
 
 float PlannerHeuristic::gfunctionKillsDist (int team, int currentIndex, int parentIndex) {
    if (parentIndex == kInvalidNodeIndex) {
@@ -29,7 +29,7 @@ float PlannerHeuristic::gfunctionKillsDist (int team, int currentIndex, int pare
    if (current.flags & NodeFlag::Crouch) {
       cost *= 1.5f;
    }
-   return cost;
+   return cost + gfunctionPathDist (team, currentIndex, parentIndex);
 }
 
 float PlannerHeuristic::gfunctionKillsDistCTWithHostage (int team, int currentIndex, int parentIndex) {
@@ -44,7 +44,7 @@ float PlannerHeuristic::gfunctionKillsDistCTWithHostage (int team, int currentIn
    return gfunctionKillsDist (team, currentIndex, parentIndex);
 }
 
-float PlannerHeuristic::gfunctionKills (int team, int currentIndex, int) {
+float PlannerHeuristic::gfunctionKills (int team, int currentIndex, int parentIndex) {
    auto cost = practice.getDamageEx (team, currentIndex, currentIndex, false);
    const auto &current = graph[currentIndex];
 
@@ -57,7 +57,9 @@ float PlannerHeuristic::gfunctionKills (int team, int currentIndex, int) {
    if (current.flags & NodeFlag::Crouch) {
       cost *= 1.5f;
    }
-   return cost;
+
+   // danger dominates, but a small distance term keeps safe paths from winding around the map
+   return cost + gfunctionPathDist (team, currentIndex, parentIndex) * 0.1f;
 }
 
 auto PlannerHeuristic::gfunctionKillsCTWithHostage (int team, int currentIndex, int parentIndex) -> float {
@@ -203,7 +205,7 @@ bool AStarAlgo::cantSkipNode (const int a, const int b, bool skipVisCheck) {
    const float distanceSq = ag.origin.distanceSq (bg.origin);
 
    const bool tooFar = distanceSq > cr::sqrf (400.0f);
-   const bool tooClose = distanceSq < cr::sqrtf (40.0f);
+   const bool tooClose = distanceSq < cr::sqrf (40.0f);
 
    if (tooFar || tooClose) {
       return true;
@@ -253,27 +255,31 @@ AStarResult AStarAlgo::find (int botTeam, int srcIndex, int destIndex, NodeAdder
    srcRoute->state = RouteState::Open;
 
    m_routeQue.clear ();
-   m_routeQue.emplace (srcIndex, srcRoute->g);
+   m_routeQue.emplace (srcIndex, srcRoute->f);
 
    const bool postSmoothPath = cv_path_astar_post_smooth && vistab.isReady ();
 
    // always clear constructed path
    m_constructedPath.clear ();
 
-   // round start randomizer offset
-   auto rsRandomizer = 1.0f;
+   const bool addNoise = cv_path_randomize_on_round_start.as <bool> ();
 
-   // randomize path on round start now and then
-   if (cv_path_randomize_on_round_start && gameState.getRoundStartTime () + 2.0f > game.time ()) {
-      rsRandomizer = rg (0.5f, static_cast <float> (botTeam) * 2.0f);
-   }
+   // deterministic per-seed edge cost noise in [0.9, 1.1]
+   auto edgeNoise = [&] (int a, int b) {
+      auto hash = m_noiseSeed ^ (static_cast <uint32_t> (a) * 73856093u) ^ (static_cast <uint32_t> (b) * 19349663u);
+      hash ^= hash >> 13;
+      hash *= 0x5bd1e995u;
+      hash ^= hash >> 15;
+
+      return 0.9f + 0.2f * static_cast <float> (hash & 0xffffu) / 65535.0f;
+   };
 
    while (!m_routeQue.empty ()) {
       // remove the first node from the open list
       int currentIndex = m_routeQue.pop ().index;
 
       // safes us from bad graph...
-      if (m_routeQue.length () >= getMaxLength () - 1) {
+      if (m_routeQue.length () >= static_cast <size_t> (m_length) * kMaxNodeLinks) {
          m_routeQue.clear ();
 
          // infrom pathfinder to use floyds in that case
@@ -318,7 +324,7 @@ AStarResult AStarAlgo::find (int botTeam, int srcIndex, int destIndex, NodeAdder
          auto childRoute = &m_routes[child.index];
 
          // calculate the F value as F = G + H
-         const float g = curRoute->g + m_gcalc (botTeam, child.index, currentIndex) * rsRandomizer;
+         const float g = curRoute->g + m_gcalc (botTeam, child.index, currentIndex) * (addNoise ? edgeNoise (currentIndex, child.index) : 1.0f);
          const float h = m_hcalc (child.index, kInvalidNodeIndex, destIndex);
          const float f = plat.simd ? g + h : cr::ceilf (g + h + 0.5f);
 
@@ -330,7 +336,7 @@ AStarResult AStarAlgo::find (int botTeam, int srcIndex, int destIndex, NodeAdder
             childRoute->g = g;
             childRoute->f = f;
 
-            m_routeQue.emplace (child.index, g);
+            m_routeQue.emplace (child.index, f);
          }
       }
    }

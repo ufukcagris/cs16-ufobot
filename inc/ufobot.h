@@ -143,6 +143,7 @@ class PathWalk final : public NonCopyable {
 private:
    size_t m_cursor {};
    size_t m_length {};
+   size_t m_capacity {};
 
    UniquePtr <int32_t[]> m_path {};
 
@@ -189,15 +190,19 @@ public:
    }
 
    bool hasNext () const {
-      return length () - m_cursor > 1;
+      return length () > 1;
    }
 
    bool empty () const {
       return !length ();
    }
 
-   void add (int32_t node) {
+   bool add (int32_t node) {
+      if (m_length >= m_capacity) {
+         return false; // full, caller gets a truncated path
+      }
       m_path[m_length++] = node;
+      return true;
    }
 
    void clear () {
@@ -207,8 +212,17 @@ public:
       m_path[0] = 0;
    }
 
+   void swap (PathWalk &rhs) {
+      cr::swap (m_cursor, rhs.m_cursor);
+      cr::swap (m_length, rhs.m_length);
+      cr::swap (m_capacity, rhs.m_capacity);
+      cr::swap (m_path, rhs.m_path);
+   }
+
    void init (size_t length) {
-      m_path = cr::makeUnique <int32_t[]> (cr::min (length, static_cast <size_t> (kMaxNodes)));
+      m_capacity = cr::min (length, static_cast <size_t> (kMaxNodes));
+      m_path = cr::makeUnique <int32_t[]> (m_capacity);
+      clear ();
    }
 };
 
@@ -348,7 +362,9 @@ private:
    bool m_isFallDown {}; // is it falling?
    bool m_botMovement {}; // bot movement allowed ?
 
-   PathWalk m_pathWalk {}; // pointer to current node from path
+   PathWalk m_pathWalk {}; // pointer to current node from path (main thread only)
+   PathWalk m_pendingPathWalk {}; // path built by worker, guarded by m_pathFindLock, adopted by main thread
+   std::atomic <bool> m_pendingPathReady {}; // m_pendingPathWalk holds a finished result
    Dodge m_dodgeStrafeDir {}; // direction to strafe
    Fight m_fightStyle {}; // combat style to use
    CollisionState m_collisionState {}; // collision State
@@ -401,6 +417,7 @@ private:
    CountdownTimer m_lostReachableNodeTimer {}; // bot's issuing next node, probably he's lost
    CountdownTimer m_fixFallTimer {}; // timer we're fixed fall last time
    CountdownTimer m_repathTimer {}; // bots is going to repath his route
+   CountdownTimer m_ladderRepathTimer {}; // cooldown for backing off an occupied ladder
 
    RWrand rg {}; // all bots has own rng
 
@@ -771,6 +788,7 @@ public:
    void checkForChat ();
    void showChatterIcon (bool show, bool disconnect = false) const;
    void clearSearchNodes ();
+   void adoptPendingPath ();
    void checkBreakable (edict_t *touch);
    void checkBreakablesAround ();
    void startTask (Task id, float desire, int data, float time, bool resume);
