@@ -164,7 +164,13 @@ void BotConfig::loadNamesConfig () {
          }
          // max botname is 32 characters
          if (line.length () > kMaxNameLen - 1) {
-            line[kMaxNameLen - 1] = kNullChar;
+            size_t cut = kMaxNameLen - 1;
+
+            // do not split utf-8 multi-byte character
+            while (cut > 0 && (static_cast <uint8_t> (line[cut]) & 0xc0) == 0x80) {
+               --cut;
+            }
+            line = line.substr (0, cut);
          }
          m_botNames.emplace (line, -1);
       }
@@ -512,6 +518,11 @@ void BotConfig::loadChatConfig () {
                replies.push (line);
             }
          }
+      }
+
+      // store the last pending reply block
+      if (!keywords.empty () && !replies.empty ()) {
+         m_replies.emplace (keywords, replies);
       }
 
       // shuffle chat a bit

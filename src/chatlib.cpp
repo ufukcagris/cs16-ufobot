@@ -68,48 +68,93 @@ void BotChatManager::addChatErrors (String &line) {
    const auto length = static_cast <int32_t> (line.length ());
 
    if (length > 15) {
-     const auto percentile = length / 2;
-     // prevent garbled text in Chinese chat messages
-      if (cv_language.as <StringRef>() == "chs" || cv_language.as <StringRef>() == "cht") {
-         // "length / 2" percent of time drop a character
-         if (rg.chance(percentile)) {
-            for (int i = 0; i < 6; ++i) { // try several times
-               auto pos = rg(length / 8, length - length / 8);
-               auto c = static_cast<unsigned char>(line[pos]);
-               if (c < 0x80 && isalnum(c)) { // apply for alphas and nums only
-                  line.erase(static_cast <size_t>(pos));
-                  break;
-               }
-            }
-         }
+      const auto percentile = length / 2;
 
-         // "length" / 4 precent of time swap character
-         if (rg.chance(percentile / 2)) {
-            for (int i = 0; i < 6; ++i) { // try several times
-               auto pos = static_cast <size_t>(rg(length / 8, 3 * length / 8)); // choose random position in string
-               auto c1 = static_cast<unsigned char>(line[pos]);
-               auto c2 = static_cast<unsigned char>(line[pos + 1]);
-               if (c1 < 0x80 && c2 < 0x80 && isalnum(c1) && isalnum(c2)) {
-                  cr::swap(line[pos], line[pos + 1]);
-                  break;
-               }
+      // only mutate ascii alphas and nums, so utf-8 text doesn't get garbled
+      // "length / 2" percent of time drop a character
+      if (rg.chance (percentile)) {
+         for (int i = 0; i < 6; ++i) { // try several times
+            auto pos = rg (length / 8, length - length / 8);
+            auto c = static_cast <unsigned char> (line[pos]);
+
+            if (c < 0x80 && isalnum (c)) { // apply for alphas and nums only
+               line.erase (static_cast <size_t> (pos));
+               break;
             }
          }
       }
-      else {
-         // "length / 2" percent of time drop a character
-         if (rg.chance(percentile)) {
-            auto pos = rg(length / 8, length - length / 8);
-            line.erase(static_cast <size_t> (pos));
-         }
 
-         // "length" / 4 precent of time swap character
-         if (rg.chance(percentile / 2)) {
-            auto pos = static_cast <size_t> (rg(length / 8, 3 * length / 8)); // choose random position in string
-            cr::swap(line[pos], line[pos + 1]);
+      // "length" / 4 precent of time swap character
+      if (rg.chance (percentile / 2)) {
+         for (int i = 0; i < 6; ++i) { // try several times
+            auto pos = static_cast <size_t> (rg (length / 8, 3 * length / 8)); // choose random position in string
+            auto c1 = static_cast <unsigned char> (line[pos]);
+            auto c2 = static_cast <unsigned char> (line[pos + 1]);
+
+            if (c1 < 0x80 && c2 < 0x80 && isalnum (c1) && isalnum (c2)) {
+               cr::swap (line[pos], line[pos + 1]);
+               break;
+            }
          }
       }
    }
+}
+
+// maps uppercased turkish letters to their ascii counterparts, so keywords match with or without them
+static String normalizeTurkish (StringRef text) {
+   String result {};
+
+   for (size_t i = 0; i < text.length (); ++i) {
+      const auto c = static_cast <uint8_t> (text[i]);
+      const auto next = i + 1 < text.length () ? static_cast <uint8_t> (text[i + 1]) : 0;
+      char mapped = 0;
+
+      if (c == 0xc3) {
+         switch (next) {
+         case 0x87: mapped = 'C'; break; // Ç
+         case 0x96: mapped = 'O'; break; // Ö
+         case 0x9c: mapped = 'U'; break; // Ü
+         }
+      }
+      else if (c == 0xc4) {
+         switch (next) {
+         case 0x9e: mapped = 'G'; break; // Ğ
+         case 0xb0: mapped = 'I'; break; // İ
+         }
+      }
+      else if (c == 0xc5 && next == 0x9e) {
+         mapped = 'S'; // Ş
+      }
+
+      if (mapped) {
+         result.append (mapped);
+         ++i;
+      }
+      else {
+         result.append (static_cast <char> (c));
+      }
+   }
+   return result;
+}
+
+// checks that keyword occurs in line as a whole word (no letters right outside the match)
+static bool containsWord (StringRef line, StringRef keyword) {
+   if (keyword.empty ()) {
+      return false;
+   }
+   auto isLetter = [] (char ch) {
+      const auto c = static_cast <uint8_t> (ch);
+      return c >= 0x80 || isalpha (c);
+   };
+
+   for (size_t pos = line.find (keyword); pos != StringRef::InvalidIndex; pos = line.find (keyword, pos + 1)) {
+      const auto end = pos + keyword.length ();
+
+      if ((pos == 0 || !isLetter (line[pos - 1])) && (end >= line.length () || !isLetter (line[end]))) {
+         return true;
+      }
+   }
+   return false;
 }
 
 bool BotChatManager::checkKeywords (StringRef line, String &reply) {
@@ -119,11 +164,13 @@ bool BotChatManager::checkKeywords (StringRef line, String &reply) {
       return false;
    }
 
+   const auto normalizedLine = normalizeTurkish (line);
+
    for (auto &factory : conf.getReplies ()) {
       for (const auto &keyword : factory.keywords) {
 
          // check is keyword has occurred in message
-         if (line.find (keyword) != String::InvalidIndex) {
+         if (containsWord (normalizedLine, normalizeTurkish (keyword))) {
             auto &usedReplies = factory.usedReplies;
 
             if (usedReplies.length () >= factory.replies.length () / 4) {
@@ -281,11 +328,13 @@ void Bot::prepareChatMessage (StringRef message) {
    };
    size_t replaceCounter = 0;
 
-   while (replaceCounter < 6 && (pos = m_chatBuffer.find ('%')) != String::InvalidIndex) {
+   pos = 0;
+
+   while (replaceCounter < 6 && (pos = m_chatBuffer.find ('%', pos)) != String::InvalidIndex) {
       const auto replacePosition = pos + 1;
 
-      if (replacePosition > m_chatBuffer.length ()) {
-         continue;
+      if (replacePosition >= m_chatBuffer.length ()) {
+         break;
       }
 
       // found one, let's do replace
@@ -336,6 +385,7 @@ void Bot::prepareChatMessage (StringRef message) {
          break;
       };
       ++replaceCounter;
+      ++pos; // continue after current position, so unknown '%' doesn't stall the loop
    }
    addChatErrors ();
 }
@@ -357,6 +407,9 @@ bool Bot::isReplyingToChat () {
          if (rg.chance (m_sayTextBuffer.chatProbability + rg (40, 70)) && checkChatKeywords (replyText)) {
             prepareChatMessage (replyText);
             pushMsgQueue (BotMsg::Say);
+
+            m_lastChatTime = game.time ();
+            bots.setLastChatTimestamp (game.time ());
 
             m_sayTextBuffer.entityIndex = -1;
             m_sayTextBuffer.timeNextChat = game.time () + m_sayTextBuffer.chatDelay;
@@ -422,12 +475,24 @@ void Bot::sendToChat (StringRef message, bool teamOnly) {
       return;
    }
 
+   // ';' would split into extra client commands and '"' would break quoting
+   String text (message);
+
+   for (auto &ch : text) {
+      if (ch == ';') {
+         ch = ',';
+      }
+      else if (ch == '"') {
+         ch = '\'';
+      }
+   }
+
    // special handling for legacy games
    if (game.is (GameFlags::Legacy)) {
-      sendToChatLegacy (message, teamOnly);
+      sendToChatLegacy (text, teamOnly);
    }
    else {
-      issueCommand ("%s \"%s\"", teamOnly ? "say_team" : "say", message);
+      issueCommand ("%s \"%s\"", teamOnly ? "say_team" : "say", text);
    }
 }
 
@@ -446,16 +511,9 @@ void Bot::sendToChatLegacy (StringRef message, bool teamOnly) {
 
          game.print ("%s", chatMsg.trim ());
       }
-      auto rcv = bots[client.ent];
-
-      if (rcv != nullptr) {
-         rcv->m_sayTextBuffer.entityIndex = m_index;
-
-         rcv->m_sayTextBuffer.sayText = message;
-         rcv->m_sayTextBuffer.timeNextChat = game.time () + rcv->m_sayTextBuffer.chatDelay;
-      }
-      else {
-         return; // do not send to controlled bots
+      // do not send to controlled bots (and bots don't reply to text written by bots)
+      if (bots[client.ent] != nullptr) {
+         return;
       }
 
       if (((client.flags & ClientFlags::Alive) && m_isAlive)

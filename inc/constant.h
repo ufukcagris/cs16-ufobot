@@ -150,7 +150,8 @@ CR_DECLARE_SCOPED_ENUM (BotCreateResult,
    Success,
    MaxPlayersReached,
    GraphError,
-   TeamStacked
+   TeamStacked,
+   ConnectRefused
 )
 
 // radio messages

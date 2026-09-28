@@ -153,6 +153,12 @@ template <typename U> bool BotStorage::load (SmallArray <U> &data, ExtenHeader *
    else {
       resizeData (hdr.uncompressed / sizeof (U));
    }
+   const auto uncompressedSize = static_cast <size_t> (hdr.uncompressed);
+
+   // do not let decompression overflow the destination buffer
+   if (hdr.uncompressed <= 0 || uncompressedSize > data.length () * sizeof (U) || (isGraph && uncompressedSize != numberNodes * sizeof (U))) {
+      return error (isGraph, isDebug, file, "Damaged %s (filename: '%s'). Uncompressed size mismatch (got: '%d').", type.name, filename, hdr.uncompressed);
+   }
 
    // read compressed data
    if (file.read (compressed.data (), sizeof (uint8_t), compressedSize) == compressedSize) {

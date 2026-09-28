@@ -335,7 +335,10 @@ void MessageDispatcher::netMsgTeamInfo () {
    auto &client = util.getClient (m_args[index].long_ - 1);
 
    // update player team
-   client.team2 = m_teamInfoCache[m_args[team].chars_]; // update real team
+   const String teamName = m_args[team].chars_;
+
+   // unknown team names must not default-insert zero (terrorist) into cache
+   client.team2 = m_teamInfoCache.exists (teamName) ? m_teamInfoCache[teamName] : Team::Unassigned; // update real team
    client.team = game.is (GameFlags::FreeForAll) ? m_args[index].long_ : client.team2;
 }
 

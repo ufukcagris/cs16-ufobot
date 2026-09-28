@@ -51,15 +51,9 @@ void Bot::pushMsgQueue (int message) {
    // this function put a message into the bot message queue
 
    if (message == BotMsg::Say) {
-      // notify other bots of the spoken text otherwise, bots won't respond to other bots (network messages aren't sent from bots)
-      const int entityIndex = index ();
-
+      // bots don't reply to text written by other bots, only delay their next chat a bit
       for (const auto &other : bots) {
          if (other->pev != pev) {
-            if (m_isAlive == other->m_isAlive) {
-               other->m_sayTextBuffer.entityIndex = entityIndex;
-               other->m_sayTextBuffer.sayText = m_chatBuffer;
-            }
             other->m_sayTextBuffer.timeNextChat = game.time () + other->m_sayTextBuffer.chatDelay;
          }
       }
@@ -925,7 +919,8 @@ void Bot::instantChatter (int type) const {
    if (!game.is (GameFlags::HasBotVoice)
       || cv_radio_mode.as <int> () != 2
       || !conf.hasChatterBank (type)
-      || !conf.hasChatterBank (Chatter::DiePain)) {
+      || !conf.hasChatterBank (Chatter::DiePain)
+      || (!m_isAlive && pev->deadflag != DEAD_DYING)) {
 
       return;
    }
@@ -993,8 +988,7 @@ void Bot::pushChatterMessage (int message) {
 
    if ((m_nextChatterTime > now && m_nextChatterTime - now <= botGap)
       || (nextTeamChatter > now && nextTeamChatter - now <= teamGap)) {
-      m_radioSelect = kInvalidRadioSlot;
-      return;
+      return; // don't touch m_radioSelect, it may hold an already queued message
    }
    auto messageRepeat = conf.getChatterMessageRepeatInterval (message);
 
@@ -1011,7 +1005,6 @@ void Bot::pushChatterMessage (int message) {
    }
 
    if (!sendMessage) {
-      m_radioSelect = kInvalidRadioSlot;
       return;
    }
    m_radioSelect = message;
@@ -1103,6 +1096,10 @@ void Bot::checkMsgQueue () {
       break;
 
    case BotMsg::Radio:
+      // leftover queue entry of an already sent message
+      if (m_radioSelect == kInvalidRadioSlot) {
+         break;
+      }
       delayResponseTime = rg (1.0f, 3.0f);
 
       // if last bot radio command (global) happened some a little time ago, delay response
@@ -1110,7 +1107,8 @@ void Bot::checkMsgQueue () {
 
          // if same message like previous just do a yes/no
          if (m_radioSelect != Radio::RogerThat && m_radioSelect != Radio::Negative) {
-            if (m_radioSelect == bots.getLastRadio (m_team) && bots.getLastRadioTimestamp (m_team) + delayResponseTime * 0.5f > game.time ()) {
+            // note: outer check already ensures timestamp + delay < time, so window must be wider than delay
+            if (m_radioSelect == bots.getLastRadio (m_team) && bots.getLastRadioTimestamp (m_team) + delayResponseTime * 3.0f > game.time ()) {
                m_radioSelect = kInvalidRadioSlot;
             }
             else {
@@ -1157,6 +1155,7 @@ void Bot::checkMsgQueue () {
                instantChatter (m_radioSelect);
             }
          }
+         m_radioSelect = kInvalidRadioSlot; // sent, so leftover queue entries are no-ops
          m_forceRadio = false; // reset radio to voice
          bots.setLastRadioTimestamp (m_team, game.time ()); // store last radio usage
       }
@@ -1860,7 +1859,10 @@ void Bot::updatePredictedIndex () {
       return; // do not run task if no last enemy
    }
 
+   ++m_pendingJobs;
+
    worker.enqueue ([this] () {
+      PendingJobGuard guard { this };
       syncUpdatePredictedIndex ();
    });
 }

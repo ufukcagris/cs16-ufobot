@@ -3561,7 +3561,10 @@ void Bot::findPath (int srcIndex, int destIndex, FindPath pathType /*= FindPath:
       return;
    }
 
+   ++m_pendingJobs;
+
    worker.enqueue ([this, srcIndex, destIndex, pathType] () {
+      PendingJobGuard guard { this };
       syncFindPath (srcIndex, destIndex, pathType);
    });
 }

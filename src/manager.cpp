@@ -7,6 +7,10 @@
 
 #include <ufobot.h>
 
+#if !defined(CR_WINDOWS)
+#  include <sched.h>
+#endif
+
 ConVar cv_autovacate ("autovacate", "1", "Kicks bots to automatically make room for human players.");
 ConVar cv_autovacate_keep_slots ("autovacate_keep_slots", "1", "How many slots the autovacate feature should keep for human players.", true, 1.0f, 8.0f);
 ConVar cv_kick_after_player_connect ("kick_after_player_connect", "1", "Kicks the bot immediately when a human player joins the server (ufo_autovacate must be enabled).");
@@ -247,6 +251,11 @@ BotCreateResult BotManager::create (StringRef name, int difficulty, int personal
       return BotCreateResult::MaxPlayersReached;
    }
    auto object = cr::makeUnique <Bot> (bot, difficulty, personality, team, skin);
+
+   // server refused connection, bot is already being kicked, so do not track it
+   if (object->m_connectRefused) {
+      return BotCreateResult::ConnectRefused;
+   }
    const auto index = object->index ();
 
    // seed random number generator
@@ -389,6 +398,10 @@ void BotManager::maintainQuota () {
          ctrl.msg ("Maximum players reached (%d/%d). Unable to create Bot.", maxClients, maxClients);
 
          m_addRequests.clear (); // maximum players reached, so set quota to maximum players
+         cv_quota.set (botsInGame);
+      }
+      else if (createResult == BotCreateResult::ConnectRefused) {
+         m_addRequests.clear (); // server refuses bots, stop trying
          cv_quota.set (botsInGame);
       }
       else if (createResult == BotCreateResult::TeamStacked) {
@@ -1175,9 +1188,10 @@ Bot::Bot (edict_t *bot, int difficulty, int personality, int team, int skin) {
 
    if (!strings.isEmpty (reject)) {
       logger.error ("Server refused '%s' connection (%s)", bot->v.netname.chars (), reject);
-      game.serverCommand ("kick \"%s\"", bot->v.netname.chars ()); // kick the bot player if the server refused it
+      game.serverCommand ("kick #%d", engfuncs.pfnGetPlayerUserId (bot)); // kick the bot player if the server refused it
 
-      bot->v.flags |= FL_KILLME;
+      // note: no FL_KILLME here, kick drops the client; freeing a client edict by the engine is unsafe
+      m_connectRefused = true;
       return;
    }
 
@@ -1382,6 +1396,17 @@ bool BotManager::isTeamStacked (int team) {
       }
    }
    return teamCount[team] + 1 > teamCount[team == Team::CT ? Team::Terrorist : Team::CT] + limitTeams;
+}
+
+Bot::~Bot () {
+   // wait till queued worker jobs referencing this bot are done (stale bots exit them early)
+   while (m_pendingJobs.load () > 0) {
+#if defined(CR_WINDOWS)
+      SwitchToThread ();
+#else
+      sched_yield ();
+#endif
+   }
 }
 
 void BotManager::disconnectBot (Bot *bot) {
@@ -1810,7 +1835,7 @@ void Bot::kick (bool silent) {
    }
    markStale ();
 
-   game.serverCommand ("kick \"%s\"", username);
+   game.serverCommand ("kick #%d", engfuncs.pfnGetPlayerUserId (ent ()));
 
    if (!silent) {
       ctrl.msg ("Bot '%s' kicked.", username);
@@ -2183,8 +2208,13 @@ void BotThreadWorker::shutdown () {
    game.print ("Shutting down bot thread worker.");
    m_pool->shutdown ();
 
+   // dropped queued jobs will never run, so nothing is pending for bots anymore
+   for (const auto &bot : bots) {
+      bot->m_pendingJobs = 0;
+   }
+
    // re-start pool completely
-   m_pool.release ();
+   m_pool.reset ();
 }
 
 void BotThreadWorker::startup (int workers) {
@@ -2215,10 +2245,14 @@ void BotThreadWorker::startup (int workers) {
    const auto maxThreads = plat.hardwareConcurrency ();
    auto requestedThreads = workers;
 
-   if (requestedThreads < 0 || requestedThreads >= maxThreads) {
+   // -1 means half of the cpu cores, capped at 4
+   if (requestedThreads < 0) {
+      requestedThreads = cr::clamp (maxThreads / 2, 1, 4);
+   }
+   else if (requestedThreads >= maxThreads) {
       requestedThreads = 1;
    }
-   requestedThreads = cr::clamp (requestedThreads, 1, maxThreads - 1);
+   requestedThreads = cr::clamp (requestedThreads, 1, cr::max (1, maxThreads - 1));
 
    // notify user
    game.print ("Starting up bot thread worker with %d threads.", requestedThreads);

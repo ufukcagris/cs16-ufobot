@@ -1801,6 +1801,16 @@ bool BotGraph::loadGraphData () {
    const bool dataLoaded = bstor.load <Path> (m_paths, &exten, &outOptions);
 
    if (dataLoaded) {
+      // drop links pointing outside of the graph, so damaged files can't cause out of bounds access
+      const auto numNodes = length ();
+
+      for (auto &path : m_paths) {
+         for (auto &link : path.links) {
+            if (link.index < 0 || link.index >= numNodes) {
+               link.index = kInvalidNodeIndex;
+            }
+         }
+      }
       initBuckets ();
 
       // add data to buckets
@@ -2488,14 +2498,13 @@ bool BotGraph::checkNodes (bool teleportPlayer, bool onlyPaths) {
 
       for (const auto &test : path.links) {
          if (test.index != kInvalidNodeIndex) {
-            if (test.index > length ()) {
+            if (test.index < 0 || test.index >= length ()) {
                if (showErrors) {
                   msg ("Node %d connected with invalid node %d.", path.number, test.index);
                }
                return false;
             }
             ++connections;
-            break;
          }
       }
 

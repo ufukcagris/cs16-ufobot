@@ -9,6 +9,8 @@
 
 #include <crlib/crlib.h>
 
+#include <atomic>
+
 #include <linkage/goldsrc.h>
 #include <linkage/metamod.h>
 #include <linkage/physint.h>
@@ -214,10 +216,19 @@ public:
 class Bot final {
 public:
    friend class BotManager;
+   friend class BotThreadWorker;
 
 private:
    mutable Mutex m_pathFindLock {};
    mutable Mutex m_predictLock {};
+
+   std::atomic <int> m_pendingJobs {}; // worker jobs capturing this bot, must be zero before destruction
+
+   // decrements pending jobs counter on any exit path of the job
+   struct PendingJobGuard {
+      Bot *bot;
+      ~PendingJobGuard () { --bot->m_pendingJobs; }
+   };
 
 private:
    uint32_t m_states {}; // sensing bitstates
@@ -313,6 +324,7 @@ private:
    bool m_moveToGoal {}; // bot currently moving to goal??
    bool m_isStuck {}; // bot is stuck
    bool m_isStale {}; // bot is leaving server
+   bool m_connectRefused {}; // server refused bot connection, do not add it to bots list
    bool m_isReloading {}; // bot is reloading a gun
    bool m_forceRadio {}; // should bot use radio anyway?
    bool m_defendedBomb {}; // defend action issued
@@ -741,7 +753,7 @@ public:
 
 public:
    Bot (edict_t *bot, int difficulty, int personality, int team, int skin);
-   ~Bot () = default;
+   ~Bot ();
 
 public:
    void logic (); /// the things that can be executed while skipping frames
