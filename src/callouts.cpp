@@ -42,8 +42,8 @@ void BotCallouts::load () {
    if (graph.length () < 1) {
       return;
    }
-   const StringRef map = game.getMapName ();
-   MemFile file (strings.joinPath (bstor.getRunningPathVFS (), folders.config, "callouts", strings.format ("%s.%s", map, kConfigExtension)));
+   const String map = game.getMapName (); // copy: getMapName points into a reused format buffer
+   MemFile file (strings.joinPath (bstor.getRunningPathVFS (), folders.config, "callouts", strings.format ("%s.%s", map.chars (), kConfigExtension)));
 
    if (!file) {
       return; // no zones for this map, feature off
@@ -60,7 +60,10 @@ void BotCallouts::load () {
       for (auto marker : { ";", "//", "#" }) {
          const auto pos = line.find (marker);
 
-         if (pos != String::InvalidIndex) {
+         if (pos == 0) {
+            line.clear (); // crlib substr (0, 0) means "to the end", not "empty"
+         }
+         else if (pos != String::InvalidIndex) {
             line = line.substr (0, pos);
          }
       }
@@ -79,7 +82,7 @@ void BotCallouts::load () {
       }
 
       if (tokens.length () < 2 || tokens[0] != "zone" || !isValidZoneId (tokens[1])) {
-         logger.error ("Callouts (%s): bad line \"%s\", expected \"zone <id> <node> ...\" (id: letters, digits, _).", map, line);
+         logger.error ("Callouts (%s): bad line \"%s\", expected \"zone <id> <node> ...\" (id: letters, digits, _).", map.chars (), line.chars ());
          continue;
       }
       int32_t zoneIndex = -1;
@@ -101,7 +104,7 @@ void BotCallouts::load () {
          const auto node = tokens[i].as <int> ();
 
          if (!graph.exists (node) || (node == 0 && tokens[i] != "0")) {
-            logger.error ("Callouts (%s): zone %s has invalid node \"%s\".", map, tokens[1], tokens[i]);
+            logger.error ("Callouts (%s): zone %s has invalid node \"%s\".", map.chars (), tokens[1].chars (), tokens[i].chars ());
             continue;
          }
          m_nodeZone[node] = zoneIndex; // node listed twice: last zone wins
@@ -112,7 +115,7 @@ void BotCallouts::load () {
    // scan the sound files: <zone>_<kind><n> and <from>-<to>_<n>
    auto scan = [&] (Bank &bank, StringRef prefix, StringRef zoneLabel, int kind) {
       for (int n = 1; n <= kMaxVariants; ++n) {
-         auto name = strings.format ("callout/%s/%s%d", map, prefix, n);
+         auto name = strings.format ("callout/%s/%s%d", map.chars (), prefix.chars (), n);
          const auto duration = util.getWaveFileDuration (name);
 
          if (duration > 0.0f) {
