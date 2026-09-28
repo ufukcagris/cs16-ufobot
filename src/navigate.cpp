@@ -1292,26 +1292,8 @@ bool Bot::updateNavigation () {
 
             ++m_tryOpenDoor;
 
-            if (m_tryOpenDoor > 1 && m_tryOpenDoor < 4) {
-               edict_t *nearest = nullptr;
-
-               // try to find nearest enemy (maybe behind a door)
-               util.findNearestPlayer (reinterpret_cast <void **> (&nearest), ent (), 256.0f, false, false, true, true, false);
-
-               // check if enemy is penetrable
-               if (game.isAliveEntity (nearest) && isPenetrableObstacle (nearest->v.origin) && !cv_ignore_enemies) {
-                  m_seeEnemyTime = game.time ();
-
-                  m_states |= Sense::SeeingEnemy | Sense::SuspectEnemy;
-                  m_aimFlags |= AimFlags::Enemy;
-
-                  m_enemy = nearest;
-                  m_lastEnemyOrigin = nearest->v.origin;
-
-                  m_tryOpenDoor = 0;
-               }
-            }
-            else if (m_tryOpenDoor > 4) {
+            // enemies behind the door are acquired by normal vision once it opens
+            if (m_tryOpenDoor > 4) {
                m_tryOpenDoor = 0;
 
                const auto prevNodeIndex = m_previousNodes[0];

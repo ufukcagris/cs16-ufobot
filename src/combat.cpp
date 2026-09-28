@@ -14,6 +14,7 @@ ConVar cv_check_enemy_invincibility ("check_enemy_invincibility", "0", "Enables 
 ConVar cv_stab_close_enemies ("stab_close_enemies", "1", "Enables or disables the bot's ability to stab the enemy with the knife if the bot is in good condition.");
 ConVar cv_use_engine_pvs_check ("use_engine_pvs_check", "0", "Uses the engine to check the potential visibility of an enemy.");
 ConVar cv_use_hitbox_enemy_targeting ("use_hitbox_enemy_targeting", "0", "Uses hitbox-based enemy targeting, instead of offset-based. Use with ufo_use_engine_pvs_check enabled to reduce CPU usage.");
+ConVar cv_human_mistakes ("human_mistakes", "1", "Enables deliberate human-like mistakes (over-spraying, early reloads, losing track of strafing enemies, late reactions while busy). Frequent on easy difficulties, none on expert.");
 ConVar cv_aim_trace_consider_glass ("aim_trace_consider_glass", "0", "Bots will consider glass when deciding to shoot enemies. Required for very special maps only.");
 
 ConVar mp_friendlyfire ("mp_friendlyfire", nullptr, Var::GameRef);
@@ -57,6 +58,13 @@ int Bot::numEnemiesNear (const Vector &origin, const float radius) const {
       }
    }
    return count;
+}
+
+bool Bot::rollMistake (int percent) {
+   // chance scale of deliberate mistakes per difficulty
+   constexpr float kMistakeScale[] = { 1.0f, 0.8f, 0.45f, 0.15f, 0.0f };
+
+   return cv_human_mistakes && rg.chance (static_cast <int> (static_cast <float> (percent) * kMistakeScale[cr::clamp (m_difficulty, 0, 4)]));
 }
 
 bool Bot::isEnemyHidden (edict_t *enemy) {
@@ -516,7 +524,22 @@ bool Bot::lookupEnemies () {
       else {
          if (m_seeEnemyTime + 3.0f < game.time () && (m_hasC4 || m_hasHostage || !game.isNullEntity (m_targetEntity))) {
             if (cv_radio_mode.as <int> () == 2) {
-               switch (numEnemiesNear (pev->origin, 384.0f)) {
+               // count only the enemies the bot can actually see
+               int numSeen = 0;
+
+               for (const auto &client : util.getClients ()) {
+                  if ((client.flags & ClientFlags::Used)
+                     && (client.flags & ClientFlags::Alive)
+                     && client.team != m_team
+                     && client.origin.distanceSq (pev->origin) < cr::sqrf (384.0f)
+                     && isInViewCone (client.origin)
+                     && util.isVisible (client.origin, ent ())) {
+
+                     ++numSeen;
+                  }
+               }
+
+               switch (cr::max (numSeen, 1)) {
                case 1:
                   pushChatterMessage (Chatter::SpottedOneEnemy);
                   break;
@@ -552,6 +575,11 @@ bool Bot::lookupEnemies () {
 
             if (m_lastVictimTime + 1.0f > game.time ()) {
                m_enemySurpriseTime += rg (0.05f, 0.15f) * surpriseScale;
+            }
+
+            // busy reloading, switching weapons or talking on the radio, sometimes notices a bit late
+            if ((m_isReloading || m_busyTime > game.time ()) && rollMistake (50)) {
+               m_enemySurpriseTime += rg (0.1f, 0.3f);
             }
          }
          m_enemySurpriseTime += game.time ();
@@ -651,6 +679,26 @@ bool Bot::lookupEnemies () {
 
       if (m_reloadState == Reload::None) {
          m_reloadState = Reload::Primary;
+      }
+   }
+
+   // human habit: reload a half empty magazine as soon as the enemy is out of sight for a moment, even mid-fight
+   else if (game.isNullEntity (m_enemy)
+      && m_reloadState == Reload::None
+      && m_midFightReloadCheckTime < game.time ()
+      && m_seeEnemyTime + 0.5f < game.time ()
+      && m_seeEnemyTime + 3.0f > game.time ()
+      && !usesKnife ()
+      && !m_isUsingGrenade
+      && m_ammoInClip[m_currentWeapon] > 0
+      && isLowOnAmmo (m_currentWeapon, 0.6f)
+      && getAmmo (m_currentWeapon) > 0) {
+
+      m_midFightReloadCheckTime = game.time () + 3.0f;
+
+      if (rollMistake (35)) {
+         m_reloadState = (pev->weapons & kPrimaryWeaponMask & cr::bit (m_currentWeapon)) ? Reload::Primary : Reload::Secondary;
+         m_reloadCheckTime = game.time ();
       }
    }
 
@@ -787,6 +835,9 @@ Vector Bot::getEnemyBodyOffset () {
       spot = m_enemyOrigin;
    }
    m_lastEnemyOrigin = spot;
+
+   // add tracking lag on strafing enemies
+   spot += getTrackingError (spot, distance);
 
    // add some aim error (per-difficulty, from difficulty.cfg)
    spot += getBodyOffsetError (distance);
@@ -1029,7 +1080,16 @@ bool Bot::needToPauseFiring (float distance) {
 
    // check if we need to compensate recoil
    if (cr::tanf (cr::sqrtf (cr::abs (xPunch) + cr::abs (yPunch))) * distance > offset + maxRecoil + tolerance) {
+      // sometimes keep holding the trigger a bit too long
+      if (m_oversprayTime > game.time ()) {
+         return false;
+      }
+
       if (m_firePause < game.time ()) {
+         if (m_oversprayTime + 1.0f < game.time () && rollMistake (35)) {
+            m_oversprayTime = game.time () + rg (0.2f, 0.45f);
+            return false;
+         }
          m_firePause = game.time () + rg (baseTime, baseTime + maxRecoil * 0.01f * tolerance) - m_frameInterval;
       }
       return true;

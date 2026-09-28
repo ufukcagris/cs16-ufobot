@@ -1601,6 +1601,16 @@ void Bot::newRound () {
    m_trackingEdict = nullptr;
    m_enemyBodyPartSet = nullptr;
    m_timeNextTracking = 0.0f;
+
+   // humanized aim & mistakes
+   m_aimFlickEnemy = nullptr;
+   m_trackedEnemy = nullptr;
+   m_aimFlickOffset.clear ();
+   m_aimTrackLossTime = 0.0f;
+   m_aimTrackLossCheckTime = 0.0f;
+   m_oversprayTime = 0.0f;
+   m_midFightReloadCheckTime = 0.0f;
+   m_busyTime = 0.0f;
    m_lastPredictIndex = kInvalidNodeIndex;
    m_lastPredictLength = kInfiniteDistanceLong;
 

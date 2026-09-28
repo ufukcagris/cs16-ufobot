@@ -155,6 +155,9 @@ void MessageDispatcher::netMsgCurWeapon () {
 
    if (m_args[id].long_ < kMaxWeapons) {
       if (m_args[state].long_ != 0) {
+         if (m_bot->m_currentWeapon != m_args[id].long_) {
+            m_bot->m_busyTime = game.time () + 0.75f; // weapon is being drawn
+         }
          m_bot->m_currentWeapon = m_args[id].long_;
          m_bot->m_weaponType = conf.getWeaponType (m_args[id].long_);
       }

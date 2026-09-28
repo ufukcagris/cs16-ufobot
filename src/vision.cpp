@@ -9,6 +9,7 @@
 
 ConVar cv_max_nodes_for_predict ("max_nodes_for_predict", "22", "Maximum number of path nodes to predict the enemy.", true, 15.0f, 256.0f);
 ConVar cv_whose_your_daddy ("whose_your_daddy", "0", "Enables or disables extra hard difficulty for bots.");
+ConVar cv_aim_humanize ("aim_humanize", "1", "Enables human-like aiming: difficulty based turn speed cap, overshoot/undershoot on target acquisition and tracking lag on strafing enemies.");
 
 // game console variables
 ConVar mp_flashlight ("mp_flashlight", nullptr, Var::GameRef);
@@ -121,6 +122,115 @@ void Bot::updateBodyAngles () {
    frustum.calculate (m_viewFrustum, pev->v_angle, getEyesPos ());
 }
 
+namespace {
+   // max view turn speed (deg/s) per difficulty, humans can't flick infinitely fast
+   constexpr float kMaxTurnSpeed[] = { 360.0f, 500.0f, 700.0f, 950.0f, 1400.0f };
+
+   // fraction of the angular distance the first aim movement onto a new target misses by
+   constexpr float kAimFlickError[] = { 0.20f, 0.15f, 0.10f, 0.05f, 0.0f };
+
+   // how long (s) the aim trails behind an enemy changing direction
+   constexpr float kTrackingLag[] = { 0.15f, 0.1f, 0.06f, 0.03f, 0.0f };
+}
+
+void Bot::humanizeAim (Vector &direction) {
+   // the first aim movement onto a new target lands short or overshoots, then gets corrected
+
+   if (!cv_aim_humanize || !(m_aimFlags & AimFlags::Enemy) || game.isNullEntity (m_enemy)) {
+      m_aimFlickEnemy = nullptr;
+      return;
+   }
+   const float now = game.time ();
+
+   if (m_aimFlickEnemy != m_enemy) {
+      m_aimFlickEnemy = m_enemy;
+      m_aimFlickOffset.clear ();
+      m_aimFlickCorrectTime = 0.0f;
+      m_aimFlickStartTime = now;
+
+      const float error = kAimFlickError[cr::clamp (m_difficulty, 0, 4)];
+      const Vector delta { cr::anglesDifference (direction.x, pev->v_angle.x), cr::anglesDifference (direction.y, pev->v_angle.y), 0.0f };
+
+      // small adjustments are precise enough
+      if (error > 0.0f && delta.length2d () > 5.0f) {
+         const float amount = rg (0.25f, 1.0f) * error;
+
+         m_aimFlickOffset = delta * (rg.chance (60) ? amount : -amount); // overshooting is more common
+         m_aimFlickDuration = rg (0.15f, 0.3f);
+      }
+   }
+
+   if (m_aimFlickOffset.empty ()) {
+      return;
+   }
+   float scale = 1.0f;
+
+   // wait for the first movement to land (or give up), then correct it over a short time
+   if (cr::fzero (m_aimFlickCorrectTime)) {
+      const bool landed = cr::abs (cr::anglesDifference (direction.x + m_aimFlickOffset.x, pev->v_angle.x)) < 2.0f
+         && cr::abs (cr::anglesDifference (direction.y + m_aimFlickOffset.y, pev->v_angle.y)) < 2.0f;
+
+      if (landed || m_aimFlickStartTime + 0.5f < now) {
+         m_aimFlickCorrectTime = now;
+      }
+   }
+   else {
+      scale = 1.0f - (now - m_aimFlickCorrectTime) / m_aimFlickDuration;
+
+      if (scale <= 0.0f) {
+         m_aimFlickOffset.clear ();
+         return;
+      }
+   }
+   direction.x += m_aimFlickOffset.x * scale;
+   direction.y += m_aimFlickOffset.y * scale;
+
+   direction.clampAngles ();
+}
+
+Vector Bot::getTrackingError (const Vector &spot, float distance) {
+   // humans trail behind an enemy changing direction, and sometimes lose track of a sharp strafe for a moment
+
+   if (!cv_aim_humanize || !game.isPlayerEntity (m_enemy)) {
+      return nullptr;
+   }
+   const float now = game.time ();
+   const auto &velocity = m_enemy->v.velocity.get2d ();
+
+   if (m_trackedEnemy != m_enemy) {
+      m_trackedEnemy = m_enemy;
+      m_trackedEnemyVelocity = velocity;
+      m_aimTrackLossTime = 0.0f;
+   }
+   const auto perceived = m_trackedEnemyVelocity;
+   m_trackedEnemyVelocity += (velocity - perceived) * cr::min (m_frameInterval / 0.15f, 1.0f);
+
+   // still lost
+   if (m_aimTrackLossTime > now) {
+      return m_aimTrackLossSpot - spot;
+   }
+
+   // sharp direction change at close-mid range
+   if (m_aimTrackLossCheckTime < now
+      && distance < 1200.0f
+      && velocity.lengthSq () > cr::sqrf (100.0f)
+      && perceived.lengthSq () > cr::sqrf (100.0f)
+      && (velocity | perceived) < 0.0f) {
+
+      m_aimTrackLossCheckTime = now + 0.5f;
+
+      if (rollMistake (40)) {
+         m_aimTrackLossTime = now + rg (0.2f, 0.4f);
+         m_aimTrackLossSpot = spot;
+
+         return nullptr;
+      }
+   }
+
+   // aim keeps moving the old way for a moment after a direction change
+   return (perceived - velocity) * kTrackingLag[cr::clamp (m_difficulty, 0, 4)];
+}
+
 void Bot::updateLookAngles () {
    const float delta = cr::clamp (game.time () - m_lookUpdateTime, cr::kFloatEqualEpsilon, kViewFrameUpdate);
    m_lookUpdateTime = game.time ();
@@ -130,6 +240,7 @@ void Bot::updateLookAngles () {
    direction.x = -direction.x; // invert for engine
 
    direction.clampAngles ();
+   humanizeAim (direction);
 
    // lower skilled bot's have lower aiming
    if (m_difficulty == Difficulty::Noob) {
@@ -166,6 +277,7 @@ void Bot::updateLookAngles () {
    }
    m_idealAngles = pev->v_angle;
 
+   const float maxTurnSpeed = kMaxTurnSpeed[cr::clamp (m_difficulty, 0, 4)];
    float angleDiffPitch = cr::anglesDifference (direction.x, m_idealAngles.x);
    float angleDiffYaw = cr::anglesDifference (direction.y, m_idealAngles.y);
 
@@ -202,11 +314,19 @@ void Bot::updateLookAngles () {
       const float accel = cr::clamp (stiffness * angleDiffYaw - damping * m_lookYawVel, -accelerate, accelerate);
 
       m_lookYawVel += delta * accel;
+
+      if (cv_aim_humanize) {
+         m_lookYawVel = cr::clamp (m_lookYawVel, -maxTurnSpeed, maxTurnSpeed);
+      }
       m_idealAngles.y += delta * m_lookYawVel;
    }
    const float accel = cr::clamp (2.0f * stiffness * angleDiffPitch - damping * m_lookPitchVel, -accelerate, accelerate);
 
    m_lookPitchVel += delta * accel;
+
+   if (cv_aim_humanize) {
+      m_lookPitchVel = cr::clamp (m_lookPitchVel, -maxTurnSpeed, maxTurnSpeed);
+   }
    m_idealAngles.x += delta * m_lookPitchVel;
 
    m_idealAngles.x = cr::clamp (m_idealAngles.x, -89.0f, 89.0f);
@@ -294,6 +414,11 @@ void Bot::updateLookAnglesNewbie (const Vector &direction, float delta) {
    // easier and more natural for the bot to "move its mouse" horizontally than vertically)
    m_aimSpeed.x += cr::clamp (m_aimSpeed.y * influence.y, -50.0f, 50.0f);
    m_aimSpeed.y += cr::clamp (m_aimSpeed.x * influence.x, -200.0f, 200.0f);
+
+   if (cv_aim_humanize) {
+      m_aimSpeed.x = cr::clamp (m_aimSpeed.x, -kMaxTurnSpeed[0], kMaxTurnSpeed[0]);
+      m_aimSpeed.y = cr::clamp (m_aimSpeed.y, -kMaxTurnSpeed[0], kMaxTurnSpeed[0]);
+   }
 
    // move the aim cursor
    pev->v_angle = pev->v_angle + delta * Vector (m_aimSpeed.x, m_aimSpeed.y, 0.0f);

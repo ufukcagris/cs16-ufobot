@@ -976,6 +976,7 @@ void Bot::pushRadioMessage (int message) {
       || cv_radio_mode.as <int> () != 2; // use radio instead voice
 
    m_radioSelect = message;
+   m_busyTime = game.time () + 1.0f; // talking on the radio
    pushMsgQueue (BotMsg::Radio);
 }
 
@@ -1015,6 +1016,7 @@ void Bot::pushChatterMessage (int message) {
       return;
    }
    m_radioSelect = message;
+   m_busyTime = game.time () + 1.0f; // talking on the radio
    pushMsgQueue (BotMsg::Radio);
 }
 
@@ -2542,6 +2544,44 @@ void Bot::checkRadioQueue () {
    }
    float distanceSq = m_radioEntity->v.origin.distanceSq (pev->origin);
 
+   // a radio report gives only an approximate area: what a reporting bot knows, or where a human reporter is looking
+   auto takeReportedEnemyArea = [&] () {
+      auto reporter = bots[m_radioEntity];
+      Vector area {};
+
+      if (reporter && !reporter->m_lastEnemyOrigin.empty () && game.isAliveEntity (reporter->m_lastEnemy)) {
+         area = reporter->m_lastEnemyOrigin;
+      }
+      else {
+         TraceResult tr {};
+         const auto &eyes = m_radioEntity->v.origin + m_radioEntity->v.view_ofs;
+         const auto &forward = m_radioEntity->v.v_angle.forward ();
+
+         game.testLine (eyes, eyes + forward * 2048.0f, TraceIgnore::Everything, m_radioEntity, &tr);
+         area = tr.vecEndPos - forward * 32.0f;
+      }
+      const float error = 64.0f + area.distance (m_radioEntity->v.origin) * (0.05f + 0.03f * static_cast <float> (Difficulty::Expert - m_difficulty));
+
+      area.x += rg (-error, error);
+      area.y += rg (-error, error);
+
+      // enemy identity is bookkeeping only (alive checks), the bot uses the area, not the live position
+      float nearestDistanceSq = kInfiniteDistance;
+
+      for (const auto &client : util.getClients ()) {
+         if (!(client.flags & ClientFlags::Used) || !(client.flags & ClientFlags::Alive) || client.team == m_team) {
+            continue;
+         }
+         const float enemyDistanceSq = area.distanceSq (client.ent->v.origin);
+
+         if (enemyDistanceSq < nearestDistanceSq) {
+            nearestDistanceSq = enemyDistanceSq;
+            m_lastEnemy = client.ent;
+            m_lastEnemyOrigin = area;
+         }
+      }
+   };
+
    switch (m_radioOrder) {
    case Radio::CoverMe:
    case Radio::FollowMe:
@@ -2811,26 +2851,9 @@ void Bot::checkRadioQueue () {
             m_targetEntity = nullptr;
             m_seeEnemyTime = game.time ();
 
-            // if bot has no enemy
+            // if bot has no enemy, take the area the teammate reported
             if (m_lastEnemyOrigin.empty ()) {
-               float nearestDistanceSq = kInfiniteDistance;
-
-               // take nearest enemy to ordering player
-               for (const auto &client : util.getClients ()) {
-                  if (!(client.flags & ClientFlags::Used) || !(client.flags & ClientFlags::Alive) || client.team == m_team) {
-                     continue;
-                  }
-
-                  auto enemy = client.ent;
-                  const float currentDistanceSq = m_radioEntity->v.origin.distanceSq (enemy->v.origin);
-
-                  if (currentDistanceSq < nearestDistanceSq) {
-                     nearestDistanceSq = currentDistanceSq;
-
-                     m_lastEnemy = enemy;
-                     m_lastEnemyOrigin = enemy->v.origin;
-                  }
-               }
+               takeReportedEnemyArea ();
             }
             clearSearchNodes ();
          }
@@ -2996,26 +3019,9 @@ void Bot::checkRadioQueue () {
             m_targetEntity = nullptr;
             m_seeEnemyTime = game.time ();
 
-            // if bot has no enemy
+            // if bot has no enemy, take the area the teammate reported
             if (m_lastEnemyOrigin.empty ()) {
-               float nearestDistanceSq = kInfiniteDistance;
-
-               // take nearest enemy to ordering player
-               for (const auto &client : util.getClients ()) {
-                  if (!(client.flags & ClientFlags::Used) || !(client.flags & ClientFlags::Alive) || client.team == m_team) {
-                     continue;
-                  }
-
-                  auto enemy = client.ent;
-                  const float enemyDistanceSq = m_radioEntity->v.origin.distanceSq (enemy->v.origin);
-
-                  if (enemyDistanceSq < nearestDistanceSq) {
-                     nearestDistanceSq = enemyDistanceSq;
-
-                     m_lastEnemy = enemy;
-                     m_lastEnemyOrigin = enemy->v.origin;
-                  }
-               }
+               takeReportedEnemyArea ();
             }
             clearSearchNodes ();
 
@@ -3743,10 +3749,11 @@ void Bot::takeDamage (edict_t *inflictor, int damage, int armor, int bits) {
          clearTask (Task::Camp);
 
          if (game.isNullEntity (m_enemy) && m_team != inflictorTeam) {
-            m_lastEnemy = inflictor;
-            m_lastEnemyOrigin = inflictor->v.origin;
+            // damage only tells roughly where it came from, the bot turns there and has to spot the attacker by vision
+            const float error = inflictor->v.origin.distance (pev->origin) * (0.05f + 0.04f * static_cast <float> (Difficulty::Expert - m_difficulty));
 
-            // FIXME - Bot doesn't necessary sees this enemy
+            m_lastEnemy = inflictor;
+            m_lastEnemyOrigin = inflictor->v.origin + Vector (rg (-error, error), rg (-error, error), rg (-error, error) * 0.25f);
             m_seeEnemyTime = game.time ();
          }
 

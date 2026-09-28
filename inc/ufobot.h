@@ -612,6 +612,9 @@ private:
    Vector calcToss (const Vector &start, const Vector &stop);
    Vector isBombAudible ();
    Vector getBodyOffsetError (float distance);
+   Vector getTrackingError (const Vector &spot, float distance);
+   void humanizeAim (Vector &direction);
+   bool rollMistake (int percent);
    Vector getCampDirection (const Vector &dest);
    Vector getCustomHeight (float distance) const;
 
@@ -686,6 +689,19 @@ public:
    float m_seeEnemyTime {}; // time bot sees enemy
    float m_enemySurpriseTime {}; // time of surprise
    float m_defuseStartTime {}; // time the defuse progress bar appeared
+   float m_aimFlickStartTime {}; // time the first aim movement onto the current target started
+   float m_aimFlickCorrectTime {}; // time the flick landed and correction started (zero while still flicking)
+   float m_aimFlickDuration {}; // how long the flick correction takes
+   float m_aimTrackLossTime {}; // aim is stuck at m_aimTrackLossSpot until this time (lost track of a strafing enemy)
+   float m_aimTrackLossCheckTime {}; // next time a track loss may be rolled
+   float m_oversprayTime {}; // bot keeps spraying past its recoil threshold until this time
+   float m_midFightReloadCheckTime {}; // next time a mid-fight reload may be rolled
+   float m_busyTime {}; // bot is busy with some action (radio, weapon switch) until this time
+   Vector m_aimFlickOffset {}; // angular overshoot (or undershoot) of the first aim movement onto a target
+   Vector m_trackedEnemyVelocity {}; // smoothed enemy velocity, as perceived by the bot
+   Vector m_aimTrackLossSpot {}; // spot the aim is stuck at while track is lost
+   edict_t *m_aimFlickEnemy {}; // enemy the current aim flick was set up for
+   edict_t *m_trackedEnemy {}; // enemy m_trackedEnemyVelocity belongs to
    float m_idealReactionTime {}; // time of base reaction
    float m_actualReactionTime {}; // time of current reaction time
    float m_timeNextTracking {}; // time node index for tracking player is recalculated
