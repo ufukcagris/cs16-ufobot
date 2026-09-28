@@ -18,6 +18,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(UFOBOT_SRC
     "src/analyze.cpp"
     "src/botlib.cpp"
+    "src/callouts.cpp"
     "src/chatlib.cpp"
     "src/combat.cpp"
     "src/config.cpp"

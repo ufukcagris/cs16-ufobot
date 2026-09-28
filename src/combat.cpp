@@ -522,7 +522,10 @@ bool Bot::lookupEnemies () {
          return true;
       }
       else {
-         if (m_seeEnemyTime + 3.0f < game.time () && (m_hasC4 || m_hasHostage || !game.isNullEntity (m_targetEntity))) {
+         // tell the team where the enemy is, if the map has callouts for that place
+         const bool calledOut = m_seeEnemyTime + 3.0f < game.time () && pushCallout (newEnemy, newEnemy->v.origin, false);
+
+         if (!calledOut && m_seeEnemyTime + 3.0f < game.time () && (m_hasC4 || m_hasHostage || !game.isNullEntity (m_targetEntity))) {
             if (cv_radio_mode.as <int> () == 2) {
                // count only the enemies the bot can actually see
                int numSeen = 0;

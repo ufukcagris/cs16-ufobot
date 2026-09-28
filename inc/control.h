@@ -104,6 +104,7 @@ private:
    int cmdShowCustom ();
    int cmdExec ();
    int cmdTelemetry ();
+   int cmdCallouts ();
    int cmdNode ();
    int cmdNodeOn ();
    int cmdNodeOff ();

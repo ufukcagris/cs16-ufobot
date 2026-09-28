@@ -376,6 +376,7 @@ CR_DECLARE_SCOPED_ENUM (BotMsg,
    ClassSelect = 3,
    Buy = 100,
    Radio = 200,
+   Callout = 300, // payload: callout sound id
    Say = 10000,
    SayTeam = 10001
 )

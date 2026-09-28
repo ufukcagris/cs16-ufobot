@@ -138,6 +138,8 @@ struct BotDifficultyData {
    Vector aimError {};
 };
 
+struct ChatterItem;
+
 // include bot graph stuff
 #include <graph.h>
 #include <vision.h>
@@ -554,6 +556,9 @@ private:
    void doPlayerAvoidance (const Vector &normal);
    void selectCampButtons (int index);
    void instantChatter (int type) const;
+   void sendChatterSound (const ChatterItem &item) const;
+   bool isChatterGapOpen () const;
+   void markChatterGap ();
    void update ();
    void runMovement ();
    void checkSpawnConditions ();
@@ -863,6 +868,7 @@ public:
    void pushChatMessage (int type, bool isTeamSay = false);
    void pushRadioMessage (int message);
    void pushChatterMessage (int message);
+   bool pushCallout (edict_t *enemy, const Vector &pos, bool heard);
    void tryHeadTowardRadioMessage ();
    void kill ();
    void kick (bool silent = false);
@@ -1013,6 +1019,7 @@ private:
 #include "analyze.h"
 #include "fakeping.h"
 #include "telemetry.h"
+#include "callouts.h"
 
 // very global convars
 extern ConVar cv_jasonmode;

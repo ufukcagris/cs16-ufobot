@@ -376,6 +376,14 @@ int BotControl::cmdTelemetry () {
    return BotCommandResult::Handled;
 }
 
+int BotControl::cmdCallouts () {
+   // reload the zones file (after editing it) and print what was found
+   callouts.load ();
+   callouts.print ();
+
+   return BotCommandResult::Handled;
+}
+
 int BotControl::cmdNode () {
    enum args { root, alias, cmd, cmd2 };
 
@@ -2335,6 +2343,13 @@ BotControl::BotControl () {
          "Writes a marker line into the telemetry log (ufo_telemetry must be enabled).",
 
          &BotControl::cmdTelemetry
+      },
+      {
+         "callouts",
+         "callouts",
+         "Reloads the map location callouts (conf/callouts/<map>.cfg) and prints zones and sound counts.",
+
+         &BotControl::cmdCallouts
       }
    };
 

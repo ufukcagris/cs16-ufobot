@@ -83,6 +83,9 @@ void Game::levelInitialize (edict_t *entities, int max) {
    // do level initialization stuff here...
    graph.loadGraphData ();
 
+   // map location callouts use node indices of the loaded graph
+   callouts.load ();
+
    // initialize quota management
    bots.initQuota ();
 

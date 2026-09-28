@@ -943,16 +943,18 @@ void Bot::instantChatter (int type) const {
    if (telemetry.on ()) {
       telemetry.event (ent (), "chatter", "\"id\":%d,\"pain\":%s", type, pev->deadflag == DEAD_DYING ? "true" : "false");
    }
+   sendChatterSound (pev->deadflag == DEAD_DYING ? painSound : playbackSound);
+}
+
+void Bot::sendChatterSound (const ChatterItem &item) const {
+   // sends a chatter wav (relative to the chatter path) to alive/dead teammates, with the voice icon
 
    if (m_isAlive) {
       showChatterIcon (true);
    }
    MessageWriter msg {};
    const int ownIndex = index ();
-
-   auto writeChatterSound = [&msg] (ChatterItem item) {
-      msg.writeString (strings.format ("%s%s%s.wav", cv_chatter_path.as <StringRef> (), kPathSeparator, item.name));
-   };
+   const auto sound = strings.format ("%s%s%s.wav", cv_chatter_path.as <StringRef> (), kPathSeparator, item.name);
 
    for (auto &client : util.getClients ()) {
       if (!(client.flags & ClientFlags::Used) || (client.ent->v.flags & FL_FAKECLIENT) || client.team != m_team) {
@@ -961,14 +963,9 @@ void Bot::instantChatter (int type) const {
       msg.start (MSG_ONE, msgs.id (NetMsg::SendAudio), nullptr, client.ent); // begin message
       msg.writeByte (ownIndex);
 
-      if (pev->deadflag == DEAD_DYING) {
-         client.iconTimestamp[ownIndex] = game.time () + painSound.duration;
-         writeChatterSound (painSound);
-      }
-      else if (m_isAlive) {
-         client.iconTimestamp[ownIndex] = game.time () + playbackSound.duration;
-         writeChatterSound (playbackSound);
-      }
+      client.iconTimestamp[ownIndex] = game.time () + item.duration;
+      msg.writeString (sound);
+
       msg.writeShort (m_voicePitch).end ();
       client.iconFlags[ownIndex] |= ClientFlags::Icon;
    }
@@ -984,6 +981,67 @@ void Bot::pushRadioMessage (int message) {
    pushMsgQueue (BotMsg::Radio, message);
 }
 
+namespace {
+   float nextTeamChatterTimes[kGameTeamNum] {}; // per-team chatter gap
+}
+
+bool Bot::isChatterGapOpen () const {
+   // per-team & per-bot gaps; a timer further ahead than its gap is stale (map changed, time restarted)
+   const auto nextTeamChatter = nextTeamChatterTimes[m_team == Team::CT ? Team::CT : Team::Terrorist];
+   const auto now = game.time ();
+   const auto botGap = cv_chatter_gap.as <float> ();
+   const auto teamGap = cv_chatter_team_gap.as <float> ();
+
+   return !((m_nextChatterTime > now && m_nextChatterTime - now <= botGap)
+      || (nextTeamChatter > now && nextTeamChatter - now <= teamGap));
+}
+
+void Bot::markChatterGap () {
+   const auto now = game.time ();
+
+   m_nextChatterTime = now + cv_chatter_gap.as <float> ();
+   nextTeamChatterTimes[m_team == Team::CT ? Team::CT : Team::Terrorist] = now + cv_chatter_team_gap.as <float> ();
+}
+
+bool Bot::pushCallout (edict_t *enemy, const Vector &pos, bool heard) {
+   // queues a map location callout about an enemy; false = nothing to say, caller may use generic chatter
+
+   if (!game.is (GameFlags::HasBotVoice) || game.is (GameFlags::FreeForAll) || cv_radio_mode.as <int> () != 2 || !m_isAlive || m_isCreature || m_numFriendsLeft == 0 || callouts.empty ()) {
+      return false;
+   }
+   const auto zone = callouts.zoneOf (pos);
+
+   if (zone < 0 || !isChatterGapOpen ()) {
+      return false;
+   }
+   int numSeen = 0;
+
+   if (!heard) {
+      // count only the enemies in that zone the bot can actually see
+      for (const auto &client : util.getClients ()) {
+         if ((client.flags & ClientFlags::Used)
+            && (client.flags & ClientFlags::Alive)
+            && client.team != m_team
+            && (client.ent == enemy || (isInViewCone (client.origin) && util.isVisible (client.origin, ent ())))
+            && (client.ent == enemy || callouts.zoneOf (client.origin) == zone)) {
+
+            ++numSeen;
+         }
+      }
+      numSeen = cr::max (numSeen, 1);
+   }
+   const auto id = callouts.pick (m_team, index (), zone, enemy, numSeen);
+
+   if (id < 0) {
+      return false;
+   }
+   markChatterGap ();
+   m_busyTime = game.time () + 1.0f; // talking on the radio
+   pushMsgQueue (BotMsg::Callout, id);
+
+   return true;
+}
+
 void Bot::pushChatterMessage (int message) {
    // this function inserts the voice message into the message queue (mostly same as above)
 
@@ -992,17 +1050,10 @@ void Bot::pushChatterMessage (int message) {
    }
    bool sendMessage = false;
 
-   // per-team & per-bot gaps; a timer further ahead than its gap is stale (map changed, time restarted)
-   static float nextTeamChatterTimes[kGameTeamNum] {};
-   auto &nextTeamChatter = nextTeamChatterTimes[m_team == Team::CT ? Team::CT : Team::Terrorist];
-   const auto now = game.time ();
-   const auto botGap = cv_chatter_gap.as <float> ();
-   const auto teamGap = cv_chatter_team_gap.as <float> ();
-
-   if ((m_nextChatterTime > now && m_nextChatterTime - now <= botGap)
-      || (nextTeamChatter > now && nextTeamChatter - now <= teamGap)) {
+   if (!isChatterGapOpen ()) {
       return;
    }
+   const auto now = game.time ();
    auto messageRepeat = conf.getChatterMessageRepeatInterval (message);
 
    if (cr::fequal (messageRepeat, kMaxChatterRepeatInterval)) {
@@ -1012,8 +1063,7 @@ void Bot::pushChatterMessage (int message) {
 
    if (messageTimer < now || cr::fequal (messageTimer, kMaxChatterRepeatInterval)) {
       messageTimer = now + messageRepeat;
-      m_nextChatterTime = now + botGap;
-      nextTeamChatter = now + teamGap;
+      markChatterGap ();
       sendMessage = true;
    }
 
@@ -1176,6 +1226,17 @@ void Bot::checkMsgQueue () {
       }
       break;
    }
+
+   case BotMsg::Callout:
+      if (m_isAlive && callouts.valid (entry.second)) {
+         const auto &sound = callouts.sound (entry.second);
+
+         if (telemetry.on ()) {
+            telemetry.event (ent (), "callout", "\"zone\":\"%s\",\"kind\":\"%s\",\"file\":\"%s\"", sound.zone.chars (), BotCallouts::kindName (sound.kind), sound.name.chars ());
+         }
+         sendChatterSound ({ sound.name, 0.0f, sound.duration });
+      }
+      break;
 
       // team independent saytext
    case BotMsg::Say:
@@ -2557,7 +2618,9 @@ void Bot::executeChatterFrameEvents () {
       int hasFriendNearby = numFriendsNear (pev->origin, 512.0f);
 
       if (!hasFriendNearby && rg.chance (45) && (m_enemy->v.weapons & cr::bit (Weapon::C4))) {
-         pushChatterMessage (Chatter::SpotTheBomber);
+         if (!pushCallout (m_enemy, m_enemy->v.origin, false)) {
+            pushChatterMessage (Chatter::SpotTheBomber);
+         }
       }
       else if (!hasFriendNearby && rg.chance (45) && m_team == Team::Terrorist && game.isPlayerVIP (m_enemy)) {
          pushChatterMessage (Chatter::VIPSpotted);
@@ -2991,6 +3054,10 @@ void Bot::checkRadioQueue () {
          }
          else {
             if (cv_radio_mode.as <int> () == 2) {
+               if ((m_states & Sense::SeeingEnemy) && !game.isNullEntity (m_enemy) && pushCallout (m_enemy, m_enemy->v.origin, false)) {
+                  break;
+               }
+
                switch (numEnemiesNear (pev->origin, 384.0f)) {
                case 1:
                   pushChatterMessage (Chatter::SpottedOneEnemy);
@@ -4347,7 +4414,10 @@ void Bot::updateHearing () {
       m_states |= Sense::HearingEnemy;
 
       if (rg.chance (15) && game.isNullEntity (m_enemy) && game.isNullEntity (m_lastEnemy) && m_seeEnemyTime + 7.0f < game.time ()) {
-         pushChatterMessage (Chatter::HeardTheEnemy);
+         // sometimes say where the noise came from, if the map has a callout for it
+         if (!(rg.chance (30) && pushCallout (m_hearedEnemy, heardPos, true))) {
+            pushChatterMessage (Chatter::HeardTheEnemy);
+         }
       }
 
       // sounds are localized only roughly: error grows with distance, and more for less skilled bots

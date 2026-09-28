@@ -278,6 +278,7 @@ add_global_link_arguments(ldflags, language: 'cpp')
 sources = files(
    'src/analyze.cpp',
    'src/botlib.cpp',
+   'src/callouts.cpp',
    'src/chatlib.cpp',
    'src/combat.cpp',
    'src/config.cpp',
