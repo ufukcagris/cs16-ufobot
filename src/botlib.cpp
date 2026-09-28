@@ -1050,15 +1050,30 @@ int32_t Bot::pickLocationCallout (int message) {
    int kind = CalloutKind::Count;
    Vector pos = pev->origin; // most lines are about the bot's own place
 
+   // "going to" lines: the node the current move/normal task heads for (a camp task means it arrived), else own place
+   auto taskGoalOrigin = [&] (bool bombsiteOnly) {
+      const auto tid = getCurrentTaskId ();
+      const auto goal = (tid == Task::Normal || tid == Task::MoveToPosition) ? getTask ()->data : kInvalidNodeIndex;
+
+      if (graph.exists (goal) && (!bombsiteOnly || (graph[goal].flags & NodeFlag::Goal))) {
+         return graph[goal].origin;
+      }
+      return pev->origin;
+   };
+
    switch (message) {
+   case Chatter::GoingToCamp:
+   case Chatter::DefendingBombsite:
+   case Chatter::GoingToGuardDroppedC4:
+      kind = CalloutKind::Here;
+      pos = taskGoalOrigin (false);
+      break;
+
    case Radio::ImInPosition:
    case Chatter::ReportingIn:
    case Chatter::Camping:
    case Chatter::SeekingEnemies:
-   case Chatter::GoingToCamp:
-   case Chatter::DefendingBombsite:
    case Chatter::GuardingPlantedC4:
-   case Chatter::GoingToGuardDroppedC4:
    case Chatter::GuardingVIPSafety:
    case Chatter::GuardingEscapeZone:
       kind = CalloutKind::Here;
@@ -1093,16 +1108,11 @@ int32_t Bot::pickLocationCallout (int message) {
       break;
 
    case Chatter::GoingToPlantBomb:
-   case Chatter::PlantingBomb: {
+   case Chatter::PlantingBomb:
       // the bombsite it heads for, or where it stands when already planting
       kind = CalloutKind::Plant;
-      const auto goal = getCurrentTaskId () == Task::Normal ? getTask ()->data : kInvalidNodeIndex;
-
-      if (graph.exists (goal) && (graph[goal].flags & NodeFlag::Goal)) {
-         pos = graph[goal].origin;
-      }
+      pos = taskGoalOrigin (true);
       break;
-   }
 
    default:
       return -1;
