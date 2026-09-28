@@ -30,6 +30,9 @@ ConVar cv_destroy_breakables_around ("destroy_breakables_around", "1", "Allows b
 ConVar cv_object_pickup_radius ("object_pickup_radius", "450.0", "The radius within which the bot searches the world for new objects, items, and weapons.", true, 64.0f, 1024.0f);
 ConVar cv_object_destroy_radius ("object_destroy_radius", "400.0", "The radius within which the bot destroys breakables around it, when not touching them.", true, 64.0f, 1024.0f);
 
+ConVar cv_chatter_repeat ("chatter_repeat", "25", "Minimum seconds before a bot repeats a chatter event that has no own repeat interval.", true, 0.0f, 300.0f);
+ConVar cv_chatter_gap ("chatter_gap", "6", "Minimum seconds between two chatter lines of the same bot.", true, 0.0f, 60.0f);
+ConVar cv_chatter_team_gap ("chatter_team_gap", "1.5", "Minimum seconds between chatter lines of any two bots, so they don't talk over each other.", true, 0.0f, 30.0f);
 ConVar cv_chatter_path ("chatter_path", "sound/radio/bot", "Specifies the path for the bot chatter sound files.", false);
 ConVar cv_attack_monsters ("attack_monsters", "0", "Allows or disallows bots to attack monsters.");
 
@@ -982,13 +985,28 @@ void Bot::pushChatterMessage (int message) {
    }
    bool sendMessage = false;
 
-   const auto messageRepeat = conf.getChatterMessageRepeatInterval (message);
+   // global & per-bot gaps; a timer further ahead than its gap is stale (map changed, time restarted)
+   static float nextTeamChatter = 0.0f;
+   const auto now = game.time ();
+   const auto botGap = cv_chatter_gap.as <float> ();
+   const auto teamGap = cv_chatter_team_gap.as <float> ();
+
+   if ((m_nextChatterTime > now && m_nextChatterTime - now <= botGap)
+      || (nextTeamChatter > now && nextTeamChatter - now <= teamGap)) {
+      m_radioSelect = kInvalidRadioSlot;
+      return;
+   }
+   auto messageRepeat = conf.getChatterMessageRepeatInterval (message);
+
+   if (cr::fequal (messageRepeat, kMaxChatterRepeatInterval)) {
+      messageRepeat = cv_chatter_repeat.as <float> ();
+   }
    auto &messageTimer = m_chatterTimes[message];
 
-   if (messageTimer < game.time () || cr::fequal (messageTimer, kMaxChatterRepeatInterval)) {
-      if (!cr::fequal (messageRepeat, kMaxChatterRepeatInterval)) {
-         messageTimer = game.time () + messageRepeat;
-      }
+   if (messageTimer < now || cr::fequal (messageTimer, kMaxChatterRepeatInterval)) {
+      messageTimer = now + messageRepeat;
+      m_nextChatterTime = now + botGap;
+      nextTeamChatter = now + teamGap;
       sendMessage = true;
    }
 

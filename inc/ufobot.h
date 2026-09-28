@@ -293,6 +293,7 @@ private:
    float m_shootAtDeadTime {}; // time to shoot at dying players
    float m_followWaitTime {}; // wait to follow time
    float m_chatterTimes[Chatter::Count] {}; // chatter command timers
+   float m_nextChatterTime {}; // earliest time this bot may chatter again
    float m_navTimeset {}; // time node chosen by Bot
    float m_moveSpeed {}; // current speed forward/backward
    float m_strafeSpeed {}; // current speed sideways

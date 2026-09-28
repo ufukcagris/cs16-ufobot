@@ -1628,6 +1628,7 @@ void Bot::newRound () {
    for (auto &timer : m_chatterTimes) {
       timer = kMaxChatterRepeatInterval;
    }
+   m_nextChatterTime = 0.0f;
    refreshCreatureStatus (nullptr);
 
    m_isReloading = false;
