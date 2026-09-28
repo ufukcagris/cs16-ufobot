@@ -373,6 +373,11 @@ void Bot::huntEnemy_ () {
    }
    else if (updateNavigation ()) // reached last enemy pos?
    {
+      // nobody there: don't run back to the same heard spot right away (telemetry: hunt/normal
+      // thrash every ~0.75s when an unseen enemy keeps making noise behind a wall or on another floor)
+      m_huntGiveUpOrigin = m_lastEnemyOrigin;
+      m_huntGiveUpTimer.start (rg (8.0f, 12.0f));
+
       // forget about it...
       completeTask ();
 

@@ -455,6 +455,8 @@ private:
    CountdownTimer m_progressTimer {}; // progress window towards current node
    CountdownTimer m_blockedLinkTimer {}; // m_blockedLink expires when elapsed
    CountdownTimer m_lookAheadTimer {}; // throttles look-ahead traces
+   CountdownTimer m_huntGiveUpTimer {}; // don't re-hunt m_huntGiveUpOrigin while running
+   Vector m_huntGiveUpOrigin {}; // last hunted spot that turned out empty
 
    RWrand rg {}; // all bots has own rng
 

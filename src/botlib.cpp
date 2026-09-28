@@ -2217,6 +2217,11 @@ void Bot::filterTasks () {
             desireLevel = 89.0f;
          }
          huntEnemyDesire = desireLevel;
+
+         // already checked that spot and found nobody - keep an eye on it instead of running back
+         if (!m_huntGiveUpTimer.elapsed () && m_lastEnemyOrigin.distanceSq (m_huntGiveUpOrigin) < cr::sqrf (300.0f)) {
+            huntEnemyDesire = 0.0f;
+         }
       }
       else {
          huntEnemyDesire = 0.0f;

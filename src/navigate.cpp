@@ -8,6 +8,7 @@
 #include <ufobot.h>
 
 ConVar cv_has_team_semiclip ("has_team_semiclip", "0", "When enabled, bots will not try to avoid teammates on their way. Assumes that some semiclip plugins are in use.");
+ConVar cv_nav_lookahead ("nav_lookahead", "1", "Allows bots to turn towards the next node early when it is directly reachable (smoother corners).", true, 0.0f, 1.0f);
 ConVar cv_graph_slope_height ("graph_slope_height", "24.0", "Determines the maximum slope height change between the current and next node to consider the current link as a jump link. Only for generated graphs.", true, 12.0f, 48.0f);
 
 int Bot::findBestGoal () {
@@ -1521,7 +1522,8 @@ bool Bot::updateNavigation () {
 
    // look-ahead: next node is directly reachable, turn towards it early instead of walking over this one (smoother corners).
    // exact reach rules (flagged links, ladders, jumps, crouch, lost path) are never relaxed
-   if (plainNode
+   if (cv_nav_lookahead
+      && plainNode
       && !pathHasFlags
       && m_lostReachableNodeTimer.elapsed ()
       && nextIndex != kInvalidNodeIndex
