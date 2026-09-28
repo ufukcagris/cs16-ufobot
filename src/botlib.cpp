@@ -2322,10 +2322,11 @@ void Bot::startTask (Task id, float desire, int data, float time, bool resume) {
          }
          return;
       }
-      else {
-         clearSearchNodes ();
-      }
    }
+
+   // only a newly pushed task invalidates the current path; upstream cleared it for every other
+   // stacked task on each think, so any task above the bottom one never kept a path
+   clearSearchNodes ();
    m_tasks.emplace (filter[id].func, id, desire, data, time, resume);
    ignoreCollision ();
 
