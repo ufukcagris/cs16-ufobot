@@ -1729,6 +1729,8 @@ void Bot::newRound () {
    }
    m_nextChatterTime = 0.0f;
    m_huntGiveUpTimer.invalidate ();
+   m_ignoreDoorTimer.invalidate ();
+   m_ignoreDoor = nullptr;
    refreshCreatureStatus (nullptr);
 
    m_isReloading = false;

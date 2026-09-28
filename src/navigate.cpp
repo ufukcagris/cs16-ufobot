@@ -1383,7 +1383,9 @@ bool Bot::updateNavigation () {
    if (game.mapIs (MapFlags::HasDoors) || (m_pathFlags & NodeFlag::Button)) {
       game.testLine (pev->origin, m_pathOrigin, TraceIgnore::Monsters, ent (), &tr);
 
-      if (!game.isNullEntity (tr.pHit) && m_liftState == LiftState::None && game.isDoorEntity (tr.pHit)) {
+      const bool ignoredDoor = tr.pHit == m_ignoreDoor && !m_ignoreDoorTimer.elapsed ();
+
+      if (!game.isNullEntity (tr.pHit) && m_liftState == LiftState::None && game.isDoorEntity (tr.pHit) && !ignoredDoor) {
          const auto door = tr.pHit;
          const float doorDistance = tr.flFraction * pev->origin.distance (m_pathOrigin);
          const bool doorMoving = !door->v.velocity.empty () || !door->v.avelocity.empty ();
@@ -1423,6 +1425,19 @@ bool Bot::updateNavigation () {
                }
                m_buttonPushTime = game.time () + 1.5f;
                m_tryOpenDoor = 1;
+            }
+            else if (m_tryOpenDoor == 1 && m_buttonPushTime < game.time () && [&] () {
+               // only if the door isn't really in the way of our body (a closed door needing a button must still be waited out)
+               TraceResult hull {};
+               game.testHull (pev->origin, m_pathOrigin, TraceIgnore::Monsters, human_hull, ent (), &hull);
+               return hull.pHit != door;
+            } ()) {
+               // used it and it never moved: already open, locked or just a frame the line clips
+               // (telemetry: cs_assault/de_prodigy bots waited out every timeout at such doors and
+               // blocked a perfectly walkable/jumpable link). treat it as not-a-door for a while.
+               m_ignoreDoor = door;
+               m_ignoreDoorTimer.start (10.0f);
+               m_doorWaitTimer.invalidate ();
             }
             else if (m_buttonPushTime > game.time () + 0.5f) {
                // just used, give it a moment to start moving (pressing again would close it)
