@@ -238,7 +238,8 @@ public:
    friend class Telemetry;
 
 private:
-   mutable Mutex m_pathFindLock {};
+   mutable Mutex m_pathFindLock {}; // held by the worker for the whole search (and by kick to wait for it)
+   mutable Mutex m_pathHandoffLock {}; // short lock: path request in, finished result out
    mutable Mutex m_predictLock {};
 
    std::atomic <int> m_pendingJobs {}; // worker jobs capturing this bot, must be zero before destruction
@@ -291,7 +292,21 @@ private:
    int m_linkFail[2] {}; // link (from, to) that failed recently
    int m_lookAheadIndex {}; // next node found directly reachable by last look-ahead check
    int m_blockedLink[2] {}; // link (from, to) this bot treats as blocked while m_blockedLinkTimer runs
-   int m_pathLog[4] {}; // last pathfinder run for telemetry (src, dst, 0 = A* / 1 = floyd, result), written by worker before m_pendingPathReady
+   int m_pathLog[4] {}; // worker's pathfinder run for telemetry (src, dst, 0 = A* / 1 = floyd, result), worker only, copied with the result
+   int m_pendingPathLog[4] {}; // m_pathLog of m_pendingPathWalk, guarded by m_pathHandoffLock
+
+   // path requests are coalesced per bot: findPath stores the latest one, a single worker job serves them
+   struct PathRequest {
+      int src, dst, blockFrom, blockTo;
+      FindPath type;
+   } m_pathRequest {}; // latest request, guarded by m_pathHandoffLock
+   int m_pathRequestId {}; // bumped on every request/clear, written under m_pathHandoffLock by main thread only
+   bool m_pathRequestNew {}; // m_pathRequest not taken by worker yet, guarded by m_pathHandoffLock
+   int m_pendingPathId {}; // request id m_pendingPathWalk belongs to, guarded by m_pathHandoffLock
+   std::atomic <bool> m_pathJobQueued {}; // a worker job for this bot is queued or running
+   int m_pathAdoptedId {}; // main thread: last request id served (adopted or cleared), != m_pathRequestId means in flight
+   int m_pathRequestGoal { kInvalidNodeIndex }; // main thread: dst the caller asked for in the latest request
+   int m_pathRequestedGoal { kInvalidNodeIndex }; // main thread: dst the caller asked for the adopted m_pathWalk (worker may substitute it)
    float m_lastChatTime {}; // time bot last chatted
    float m_chatSendTime {}; // alive chat reply is sent after typing delay
    float m_teamDropTime {}; // time to drop a weapon for poor teammate
@@ -379,7 +394,8 @@ private:
    bool m_navHold {}; // navigation wants to wait this frame (ladder queue, door)
 
    PathWalk m_pathWalk {}; // pointer to current node from path (main thread only)
-   PathWalk m_pendingPathWalk {}; // path built by worker, guarded by m_pathFindLock, adopted by main thread
+   PathWalk m_pendingPathWalk {}; // finished path, guarded by m_pathHandoffLock, adopted by main thread
+   PathWalk m_workPathWalk {}; // worker-private search buffer
    std::atomic <bool> m_pendingPathReady {}; // m_pendingPathWalk holds a finished result
    Dodge m_dodgeStrafeDir {}; // direction to strafe
    Fight m_fightStyle {}; // combat style to use
@@ -560,9 +576,11 @@ private:
    void checkParachute ();
    void updatePracticeValue (int damage) const;
    void updatePracticeDamage (edict_t *attacker, int damage);
-   void findShortestPath (int srcIndex, int destIndex);
+   bool findShortestPath (int srcIndex, int destIndex);
    void findPath (int srcIndex, int destIndex, FindPath pathType = FindPath::Fast);
-   void syncFindPath (int srcIndex, int destIndex, FindPath pathType, int blockFrom, int blockTo);
+   bool syncFindPath (const PathRequest &req);
+   void servePathRequests ();
+   bool isPathPending () const { return m_pathAdoptedId != m_pathRequestId; }
    void avoidCurrentLink (const char *reason);
    bool canLookAhead (int nextIndex);
    void debugMsgInternal (StringRef str);

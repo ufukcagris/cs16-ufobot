@@ -1337,6 +1337,7 @@ Bot::Bot (edict_t *bot, int difficulty, int personality, int team, int skin) {
    // init path walker
    m_pathWalk.init (kMaxNodes); // a path may visit every node, graph can also grow while editing
    m_pendingPathWalk.init (kMaxNodes);
+   m_workPathWalk.init (kMaxNodes);
 
    // init player models parts enumerator
    if (cv_use_hitbox_enemy_targeting) {
@@ -2302,6 +2303,9 @@ void BotThreadWorker::shutdown () {
    // dropped queued jobs will never run, so nothing is pending for bots anymore
    for (const auto &bot : bots) {
       bot->m_pendingJobs = 0;
+      bot->m_pathJobQueued = false;
+      bot->m_pathRequestNew = false;
+      bot->m_pathAdoptedId = bot->m_pathRequestId; // nothing will serve the request, let tasks re-request
    }
 
    // re-start pool completely

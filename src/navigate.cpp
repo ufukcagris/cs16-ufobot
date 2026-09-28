@@ -449,10 +449,13 @@ bool Bot::hasActiveGoal () {
       m_goalHist.push (goal);
       return true;
    }
+   else if (isPathPending () && goal == m_pathRequestGoal) { // path for this goal is being searched, don't re-request
+      return true;
+   }
    else if (m_pathWalk.empty ()) { // no path calculated
       return false;
    }
-   return goal == m_pathWalk.last (); // got path - check if still valid
+   return goal == m_pathWalk.last () || goal == m_pathRequestedGoal; // got path - check if still valid (worker may substitute dst)
 }
 
 void Bot::resetCollision () {
@@ -1584,6 +1587,12 @@ bool Bot::updateNavigation () {
          return true;
       }
       else if (m_pathWalk.empty ()) {
+         // path is being searched (usually 1-2 frames), wait on the node instead of running past it with no destination
+         if (isPathPending ()) {
+            m_navHold = true;
+            m_navHoldSpeed = 0.0f;
+            m_navHoldStrafe = 0.0f;
+         }
          return false;
       }
       const int taskTarget = getTask ()->data;
@@ -1978,25 +1987,47 @@ bool Bot::updateLiftStates () {
 
 void Bot::clearSearchNodes () {
    m_pathWalk.clear ();
-   m_pendingPathReady = false;
    m_chosenGoalIndex = kInvalidNodeIndex;
+   m_pathRequestedGoal = kInvalidNodeIndex;
+
+   // invalidate in-flight and finished results, the worker drops anything with an older id
+   MutexScopedLock lock (m_pathHandoffLock);
+
+   ++m_pathRequestId;
+   m_pathRequestNew = false;
+   m_pathAdoptedId = m_pathRequestId;
+   m_pendingPathReady = false;
 }
 
 void Bot::adoptPendingPath () {
    // worker threads never touch m_pathWalk, finished paths are swapped in here on the main thread
-   if (!m_pendingPathReady || !m_pathFindLock.tryLock ()) {
-      return; // nothing new or worker still busy, retry next frame
+   if (!m_pendingPathReady) {
+      return;
    }
+   MutexScopedLock lock (m_pathHandoffLock); // worker holds it only for a swap
 
-   if (m_pendingPathReady.exchange (false)) {
-      m_pathWalk.swap (m_pendingPathWalk);
+   if (!m_pendingPathReady.exchange (false) || m_pendingPathId != m_pathRequestId) {
+      return; // stale result for an older request, the newer one is still in flight
+   }
+   m_pathWalk.swap (m_pendingPathWalk);
+   m_pathAdoptedId = m_pendingPathId;
+   m_pathRequestedGoal = m_pathRequestGoal;
 
-      if (telemetry.on ()) {
-         telemetry.event (ent (), m_pathWalk.empty () ? "path_fail" : "path_found", "\"from\":%d,\"to\":%d,\"alg\":\"%s\",\"err\":%d,\"len\":%d",
-            m_pathLog[0], m_pathLog[1], m_pathLog[2] ? "floyd" : "astar", m_pathLog[3], static_cast <int> (m_pathWalk.length ()));
+   if (m_pathWalk.empty ()) {
+      // nothing found for this goal, let the task pick another one instead of asking again
+      if (getTask ()->data == m_pathRequestGoal) {
+         m_prevGoalIndex = kInvalidNodeIndex;
+         getTask ()->data = kInvalidNodeIndex;
       }
    }
-   m_pathFindLock.unlock ();
+   else {
+      m_repathTimer.start (0.5f);
+   }
+
+   if (telemetry.on ()) {
+      telemetry.event (ent (), m_pathWalk.empty () ? "path_fail" : "path_found", "\"from\":%d,\"to\":%d,\"alg\":\"%s\",\"err\":%d,\"len\":%d",
+         m_pendingPathLog[0], m_pendingPathLog[1], m_pendingPathLog[2] ? "floyd" : "astar", m_pendingPathLog[3], static_cast <int> (m_pathWalk.length ()));
+   }
 }
 
 bool Bot::findNextBestNode () {
@@ -3642,78 +3673,46 @@ bool Bot::isPreviousLadder () const {
    return graph.exists (prevNodeIndex) && (graph[prevNodeIndex].flags & NodeFlag::Ladder);
 }
 
-void Bot::findShortestPath (int srcIndex, int destIndex) {
-   // this function finds the shortest path from source index to destination index
+bool Bot::findShortestPath (int srcIndex, int destIndex) {
+   // this function finds the shortest path from source index to destination index (worker side, into m_workPathWalk)
 
-   // stale bots shouldn't do pathfinding
-   if (m_isStale) {
-      return;
-   }
-   m_pendingPathWalk.clear (); // worker side, main thread adopts it later
+   m_workPathWalk.clear ();
 
-   m_chosenGoalIndex = srcIndex;
-   m_goalValue = 0.0f;
-
-   bool success = planner.find (srcIndex, destIndex, [this] (int index) {
-      return m_pendingPathWalk.add (index);
+   const bool success = planner.find (srcIndex, destIndex, [this] (int index) {
+      return m_workPathWalk.add (index);
    });
-
-   if (!success) {
-      m_prevGoalIndex = kInvalidNodeIndex;
-      getTask ()->data = kInvalidNodeIndex;
-   }
    m_pathLog[0] = srcIndex;
    m_pathLog[1] = destIndex;
    m_pathLog[2] = 1;
    m_pathLog[3] = success ? 0 : 1;
 
-   m_pendingPathReady = true;
+   return success;
 }
 
-void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType, int blockFrom, int blockTo) {
-   // this function finds a path from srcIndex to destIndex;
+bool Bot::syncFindPath (const PathRequest &req) {
+   // this function finds a path from req.src to req.dst into worker-private m_workPathWalk, false when nothing usable was found.
+   // src/dst were already validated (and substituted if needed) by findPath on the main thread
 
-   if (!m_pathFindLock.tryLock ()) {
-      return; // allow only single instance of syncFindPath per-bot
-   }
-   ScopedUnlock <Mutex> unlock (m_pathFindLock);
+   MutexScopedLock lock (m_pathFindLock); // only one job per bot runs, kick waits on this
+
+   const int srcIndex = req.src;
+   const int destIndex = req.dst;
+   const auto pathType = req.type;
+
+   m_workPathWalk.clear ();
+   m_pathLog[0] = srcIndex;
+   m_pathLog[1] = destIndex;
+   m_pathLog[2] = 0;
+   m_pathLog[3] = static_cast <int> (AStarResult::Failed);
 
    // stale bots shouldn't do pathfinding
-   if (m_isStale) {
-      return;
-   }
-
-   if (!graph.exists (srcIndex)) {
-      srcIndex = changeNodeIndex (graph.getNearestNoBuckets (pev->origin, 256.0f));
-
-      if (!graph.exists (srcIndex)) {
-         fprintf (stderr, "%s source path index not valid (%d).\n", __func__, srcIndex);
-         return;
-      }
-   }
-   else if (!graph.exists (destIndex) || destIndex == srcIndex) {
-      destIndex = graph.getNearestNoBuckets (pev->origin, kInfiniteDistance, NodeFlag::Goal);
-
-      if (!graph.exists (destIndex) || srcIndex == destIndex) {
-         destIndex = graph.random ();
-
-         if (!graph.exists (destIndex)) {
-            fprintf (stderr, "%s dest path index not valid (%d).\n", __func__, destIndex);
-            return;
-         }
-      }
-   }
-
-   // do not process if src points to dst
-   if (srcIndex == destIndex) {
-      fprintf (stderr, "%s source path is same as dest (%d).\n", __func__, destIndex);
-      return;
+   if (m_isStale || !graph.exists (srcIndex) || !graph.exists (destIndex) || srcIndex == destIndex) {
+      return false;
    }
 
    // always use shortest-path algorithm when failed sanity checks within load
    if (planner.isPathsCheckFailed ()) {
-      findShortestPath (srcIndex, destIndex);
-      return;
+      return findShortestPath (srcIndex, destIndex);
    }
 
    // get correct calculation for heuristic
@@ -3747,18 +3746,12 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType, int bloc
          m_planner->setG (PlannerHeuristic::gfunctionPathDist);
       }
    }
-   m_pendingPathWalk.clear (); // worker side, main thread adopts it later
-
    // same bot keeps its route preferences for the whole round, different bots differ
    m_planner->setNoiseSeed (static_cast <uint32_t> (entindex ()) * 2654435761u ^ static_cast <uint32_t> (gameState.getRoundStartTime () * 10.0f));
-   m_planner->setBlockedLink (blockFrom, blockTo);
-
-   m_repathTimer.start (0.5f);
-   m_chosenGoalIndex = srcIndex;
-   m_goalValue = 0.0f;
+   m_planner->setBlockedLink (req.blockFrom, req.blockTo);
 
    const auto result = m_planner->find (m_team, srcIndex, destIndex, [this] (int index) {
-      return m_pendingPathWalk.add (index);
+      return m_workPathWalk.add (index);
    });
    m_pathLog[0] = srcIndex;
    m_pathLog[1] = destIndex;
@@ -3768,8 +3761,8 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType, int bloc
    // view the results
    switch (result) {
    case AStarResult::Success:
-      m_pendingPathWalk.reverse (); // reverse path for path follower
-      break;
+      m_workPathWalk.reverse (); // reverse path for path follower
+      return true;
 
    case AStarResult::InternalError:
       m_kickMeFromServer = true; // bot should be kicked within main thread, not here
@@ -3779,15 +3772,50 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType, int bloc
       break;
 
    case AStarResult::Failed:
-      // fallback to shortest path
-      findShortestPath (srcIndex, destIndex); // A* found no path, try floyd pathfinder instead
-
       if (cv_debug) {
          fprintf (stderr, "A* Search for bot \"%s\" has failed. Falling back to shortest-path algorithm. Seems to be graph is broken.\n", pev->netname.chars ());
       }
-      break;
+      return findShortestPath (srcIndex, destIndex); // A* found no path, try floyd pathfinder instead
    }
-   m_pendingPathReady = true; // publish result (possibly empty), findShortestPath already did for Failed
+   m_workPathWalk.clear ();
+   return false;
+}
+
+void Bot::servePathRequests () {
+   // single worker job per bot: serve the latest request until none is left, results for outdated requests are dropped
+
+   for (;;) {
+      PathRequest req {};
+      int id = 0;
+      {
+         MutexScopedLock lock (m_pathHandoffLock);
+
+         if (!m_pathRequestNew) {
+            m_pathJobQueued = false; // cleared under the lock, findPath re-enqueues after publishing a new request
+            return;
+         }
+         m_pathRequestNew = false;
+
+         req = m_pathRequest;
+         id = m_pathRequestId;
+      }
+      const bool success = syncFindPath (req);
+
+      MutexScopedLock lock (m_pathHandoffLock);
+
+      if (id != m_pathRequestId) {
+         continue; // newer request or clear arrived meanwhile, result is outdated
+      }
+
+      if (!success) {
+         m_workPathWalk.clear ();
+      }
+      m_pendingPathWalk.swap (m_workPathWalk);
+
+      memcpy (m_pendingPathLog, m_pathLog, sizeof (m_pathLog));
+      m_pendingPathId = id;
+      m_pendingPathReady = true;
+   }
 }
 
 void Bot::findPath (int srcIndex, int destIndex, FindPath pathType /*= FindPath::Fast */) {
@@ -3796,15 +3824,42 @@ void Bot::findPath (int srcIndex, int destIndex, FindPath pathType /*= FindPath:
       return;
    }
 
-   ++m_pendingJobs;
+   const int requestedGoal = destIndex;
+
+   // src/dst sanity and substitution happen here on the main thread, worker never touches bot position or node index
+   if (!graph.exists (srcIndex)) {
+      srcIndex = changeNodeIndex (graph.getNearestNoBuckets (pev->origin, 256.0f));
+   }
+
+   if (graph.exists (srcIndex) && (!graph.exists (destIndex) || destIndex == srcIndex)) {
+      destIndex = graph.getNearestNoBuckets (pev->origin, kInfiniteDistance, NodeFlag::Goal);
+
+      if (!graph.exists (destIndex) || srcIndex == destIndex) {
+         destIndex = graph.random ();
+      }
+   }
+   m_chosenGoalIndex = srcIndex;
+   m_goalValue = 0.0f;
 
    // blocked link is captured here on the main thread, worker never reads bot timers
    const bool hasBlock = !m_blockedLinkTimer.elapsed ();
-   const int blockFrom = hasBlock ? m_blockedLink[0] : kInvalidNodeIndex;
-   const int blockTo = hasBlock ? m_blockedLink[1] : kInvalidNodeIndex;
+   {
+      MutexScopedLock lock (m_pathHandoffLock);
 
-   worker.enqueue ([this, srcIndex, destIndex, pathType, blockFrom, blockTo] () {
+      m_pathRequest = { srcIndex, destIndex, hasBlock ? m_blockedLink[0] : kInvalidNodeIndex, hasBlock ? m_blockedLink[1] : kInvalidNodeIndex, pathType };
+      m_pathRequestNew = true;
+      ++m_pathRequestId;
+   }
+   m_pathRequestGoal = requestedGoal;
+
+   // coalesce: a queued/running job picks up the latest request itself
+   if (m_pathJobQueued.exchange (true)) {
+      return;
+   }
+   ++m_pendingJobs;
+
+   worker.enqueue ([this] () {
       PendingJobGuard guard { this };
-      syncFindPath (srcIndex, destIndex, pathType, blockFrom, blockTo);
+      servePathRequests ();
    });
 }
