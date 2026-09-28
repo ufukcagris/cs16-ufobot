@@ -199,6 +199,7 @@ void Game::onSpawnEntity (edict_t *ent) {
 }
 
 void Game::levelShutdown () {
+   telemetry.close (); // one file per map
    // save collected practice on shutdown
    practice.save ();
 
@@ -1877,6 +1878,10 @@ void GameState::roundStart () {
    m_interestingEntitiesUpdateTime.reset ();
 
    sgtrack.clear ();
+
+   if (telemetry.on ()) {
+      telemetry.roundStart ();
+   }
 }
 
 float GameState::getBombTimeLeft () const {

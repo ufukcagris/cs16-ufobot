@@ -103,6 +103,7 @@ private:
    int cmdCvars ();
    int cmdShowCustom ();
    int cmdExec ();
+   int cmdTelemetry ();
    int cmdNode ();
    int cmdNodeOn ();
    int cmdNodeOff ();

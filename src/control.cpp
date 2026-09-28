@@ -355,6 +355,27 @@ int BotControl::cmdExec () {
    return BotCommandResult::Handled;
 }
 
+int BotControl::cmdTelemetry () {
+   enum args { alias = 1, action, text };
+
+   if (arg <StringRef> (action) != "mark") {
+      return BotCommandResult::BadFormat;
+   }
+
+   if (!telemetry.on ()) {
+      msg ("Telemetry is not recording, set ufo_telemetry 1 first.");
+      return BotCommandResult::Handled;
+   }
+   String joined {};
+
+   for (size_t i = text; hasArg (i); ++i) {
+      joined.appendf ("%s%s", joined.empty () ? "" : " ", arg <StringRef> (i));
+   }
+   telemetry.mark (joined);
+
+   return BotCommandResult::Handled;
+}
+
 int BotControl::cmdNode () {
    enum args { root, alias, cmd, cmd2 };
 
@@ -2307,6 +2328,13 @@ BotControl::BotControl () {
          "Executes a client command on bot entity.",
 
          &BotControl::cmdExec
+      },
+      {
+         "telemetry",
+         "telemetry mark [text]",
+         "Writes a marker line into the telemetry log (ufo_telemetry must be enabled).",
+
+         &BotControl::cmdTelemetry
       }
    };
 

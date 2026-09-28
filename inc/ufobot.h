@@ -235,6 +235,7 @@ class Bot final {
 public:
    friend class BotManager;
    friend class BotThreadWorker;
+   friend class Telemetry;
 
 private:
    mutable Mutex m_pathFindLock {};
@@ -290,6 +291,7 @@ private:
    int m_linkFail[2] {}; // link (from, to) that failed recently
    int m_lookAheadIndex {}; // next node found directly reachable by last look-ahead check
    int m_blockedLink[2] {}; // link (from, to) this bot treats as blocked while m_blockedLinkTimer runs
+   int m_pathLog[4] {}; // last pathfinder run for telemetry (src, dst, 0 = A* / 1 = floyd, result), written by worker before m_pendingPathReady
    float m_lastChatTime {}; // time bot last chatted
    float m_chatSendTime {}; // alive chat reply is sent after typing delay
    float m_teamDropTime {}; // time to drop a weapon for poor teammate
@@ -561,7 +563,7 @@ private:
    void findShortestPath (int srcIndex, int destIndex);
    void findPath (int srcIndex, int destIndex, FindPath pathType = FindPath::Fast);
    void syncFindPath (int srcIndex, int destIndex, FindPath pathType, int blockFrom, int blockTo);
-   void avoidCurrentLink ();
+   void avoidCurrentLink (const char *reason);
    bool canLookAhead (int nextIndex);
    void debugMsgInternal (StringRef str);
    void frame ();
@@ -988,6 +990,7 @@ private:
 #include "storage.h"
 #include "analyze.h"
 #include "fakeping.h"
+#include "telemetry.h"
 
 // very global convars
 extern ConVar cv_jasonmode;

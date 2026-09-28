@@ -37,6 +37,7 @@ set(UFOBOT_SRC
     "src/storage.cpp"
     "src/support.cpp"
     "src/tasks.cpp"
+    "src/telemetry.cpp"
     "src/vision.cpp"
     "src/vistable.cpp"
 )

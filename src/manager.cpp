@@ -310,6 +310,8 @@ Bot *BotManager::findAliveBot () {
 void BotManager::frame () {
    // this function calls showframe function for all available at call moment bots
 
+   telemetry.frame ();
+
    for (const auto &bot : m_bots) {
       bot->frame ();
    }

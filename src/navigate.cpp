@@ -684,7 +684,7 @@ void Bot::checkTerrain (const Vector &dirNormal) {
 
                // maneuvers didn't help, plan around this link for a while
                if (m_linkFailCount >= 3) {
-                  avoidCurrentLink ();
+                  avoidCurrentLink ("stuck");
                   return;
                }
             }
@@ -909,6 +909,10 @@ void Bot::checkTerrain (const Vector &dirNormal) {
             m_collisionProbeBits = bits;
             m_collisionState = CollisionState::Probing;
             m_collStateIndex = 0;
+
+            if (telemetry.on ()) {
+               telemetry.unstuckAction (this, static_cast <int> (m_collideMoves[0]));
+            }
          }
       }
 
@@ -918,6 +922,10 @@ void Bot::checkTerrain (const Vector &dirNormal) {
 
             if (m_collStateIndex < kMaxCollideMoves) {
                m_probeTime = game.time () + randomProbeTime;
+
+               if (telemetry.on ()) {
+                  telemetry.unstuckAction (this, static_cast <int> (m_collideMoves[m_collStateIndex]));
+               }
             }
             else {
                resetCollision ();
@@ -1287,9 +1295,13 @@ bool Bot::updateNavigation () {
          if (ladderBusy) {
             if (!m_ladderWaitTimer.started ()) {
                m_ladderWaitTimer.start (rg (6.0f, 8.0f));
+
+               if (telemetry.on ()) {
+                  telemetry.waitBegin (this, false, nullptr);
+               }
             }
             else if (m_ladderWaitTimer.elapsed ()) {
-               avoidCurrentLink (); // waited long enough, go around
+               avoidCurrentLink ("ladder"); // waited long enough, go around
                return false;
             }
             m_navHold = true;
@@ -1371,9 +1383,13 @@ bool Bot::updateNavigation () {
             if (!m_doorWaitTimer.started ()) {
                m_doorWaitTimer.start (rg (5.0f, 7.0f));
                m_tryOpenDoor = 0;
+
+               if (telemetry.on ()) {
+                  telemetry.waitBegin (this, true, door);
+               }
             }
             else if (m_doorWaitTimer.elapsed ()) {
-               avoidCurrentLink (); // locked or needs a button nobody pressed, go around
+               avoidCurrentLink ("door"); // locked or needs a button nobody pressed, go around
                return false;
             }
             m_navTimeset = game.time ();
@@ -1541,8 +1557,15 @@ bool Bot::updateNavigation () {
    }
 
    if (nodeDistanceSq < desiredDistanceSq) {
+      if (telemetry.on ()) {
+         telemetry.nodeReached (this, m_currentNodeIndex, m_pathFlags);
+      }
+
       // did we reach a destination node?
       if (getTask ()->data == m_currentNodeIndex) {
+         if (telemetry.on ()) {
+            telemetry.goalReached (this, m_currentNodeIndex);
+         }
          if (m_chosenGoalIndex != kInvalidNodeIndex) {
             constexpr int kMaxGoalValue = PracticeLimit::Goal;
 
@@ -1967,6 +1990,11 @@ void Bot::adoptPendingPath () {
 
    if (m_pendingPathReady.exchange (false)) {
       m_pathWalk.swap (m_pendingPathWalk);
+
+      if (telemetry.on ()) {
+         telemetry.event (ent (), m_pathWalk.empty () ? "path_fail" : "path_found", "\"from\":%d,\"to\":%d,\"alg\":\"%s\",\"err\":%d,\"len\":%d",
+            m_pathLog[0], m_pathLog[1], m_pathLog[2] ? "floyd" : "astar", m_pathLog[3], static_cast <int> (m_pathWalk.length ()));
+      }
    }
    m_pathFindLock.unlock ();
 }
@@ -2200,7 +2228,7 @@ int Bot::changeNodeIndex (int index) {
    return m_currentNodeIndex; // to satisfy static-code analyzers
 }
 
-void Bot::avoidCurrentLink () {
+void Bot::avoidCurrentLink (const char *reason) {
    // the link towards current node keeps failing (stuck, busy ladder, door won't open),
    // treat it as blocked for a while and plan around it from the node we came from
 
@@ -2213,6 +2241,10 @@ void Bot::avoidCurrentLink () {
    m_blockedLink[0] = from;
    m_blockedLink[1] = to;
    m_blockedLinkTimer.start (rg (20.0f, 30.0f));
+
+   if (telemetry.on ()) {
+      telemetry.linkBlocked (this, from, to, reason, m_blockedLinkTimer.timestamp () - game.time ());
+   }
 
    m_linkFailCount = 0;
    m_progressNode = kInvalidNodeIndex;
@@ -3630,6 +3662,11 @@ void Bot::findShortestPath (int srcIndex, int destIndex) {
       m_prevGoalIndex = kInvalidNodeIndex;
       getTask ()->data = kInvalidNodeIndex;
    }
+   m_pathLog[0] = srcIndex;
+   m_pathLog[1] = destIndex;
+   m_pathLog[2] = 1;
+   m_pathLog[3] = success ? 0 : 1;
+
    m_pendingPathReady = true;
 }
 
@@ -3723,6 +3760,10 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType, int bloc
    const auto result = m_planner->find (m_team, srcIndex, destIndex, [this] (int index) {
       return m_pendingPathWalk.add (index);
    });
+   m_pathLog[0] = srcIndex;
+   m_pathLog[1] = destIndex;
+   m_pathLog[2] = 0;
+   m_pathLog[3] = static_cast <int> (result); // floyd fallback below overwrites it on Failed
 
    // view the results
    switch (result) {

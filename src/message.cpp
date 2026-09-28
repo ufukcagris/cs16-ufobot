@@ -34,10 +34,16 @@ void MessageDispatcher::netMsgTextMsg () {
       util.setNeedForWelcome (true);
    }
    else if (cached & TextMsgCache::CounterWin) {
+      if (telemetry.on ()) {
+         telemetry.roundEnd ("CT", m_args[msg].chars_);
+      }
       bots.setLastWinner (Team::CT); // update last winner for economics
       resetBombPosition ();
    }
    else if (cached & TextMsgCache::RestartRound) {
+      if (telemetry.on ()) {
+         telemetry.roundEnd ("draw", m_args[msg].chars_);
+      }
       bots.updateTeamEconomics (Team::CT, true);
       bots.updateTeamEconomics (Team::Terrorist, true);
 
@@ -50,6 +56,9 @@ void MessageDispatcher::netMsgTextMsg () {
       resetBombPosition ();
    }
    else if (cached & TextMsgCache::TerroristWin) {
+      if (telemetry.on ()) {
+         telemetry.roundEnd ("T", m_args[msg].chars_);
+      }
       bots.setLastWinner (Team::Terrorist); // update last winner for economics
       resetBombPosition ();
    }
@@ -69,6 +78,11 @@ void MessageDispatcher::netMsgTextMsg () {
          }
       }
       gameState.setBombOrigin ();
+
+      if (telemetry.on ()) {
+         const auto &bomb = gameState.getBombOrigin ();
+         telemetry.event (nullptr, "bomb_planted", "\"bp\":[%.1f,%.1f,%.1f]", bomb.x, bomb.y, bomb.z);
+      }
    }
 
    // check for burst fire message
@@ -287,6 +301,10 @@ void MessageDispatcher::netMsgDeathMsg () {
 
    auto killerEntity = game.entityOfIndex (m_args[killer].long_);
    auto victimEntity = game.entityOfIndex (m_args[victim].long_);
+
+   if (telemetry.on () && !game.isNullEntity (victimEntity)) {
+      telemetry.death (killerEntity, victimEntity, m_args.length () > 2 && m_args[2].long_ != 0, m_args.length () > 3 ? m_args[3].chars_ : "");
+   }
 
    if (game.isNullEntity (killerEntity) || game.isNullEntity (victimEntity) || victimEntity == killerEntity) {
       return;

@@ -940,6 +940,10 @@ void Bot::instantChatter (int type) const {
    const auto &playbackSound = conf.pickRandomFromChatterBank (type);
    const auto &painSound = conf.pickRandomFromChatterBank (Chatter::DiePain);
 
+   if (telemetry.on ()) {
+      telemetry.event (ent (), "chatter", "\"id\":%d,\"pain\":%s", type, pev->deadflag == DEAD_DYING ? "true" : "false");
+   }
+
    if (m_isAlive) {
       showChatterIcon (true);
    }
@@ -1513,6 +1517,9 @@ void Bot::buyStuff () {
          }
 
          if (selectedWeapon != nullptr) {
+            if (telemetry.on ()) {
+               telemetry.event (ent (), "weapon_bought", "\"weapon\":%d,\"price\":%d,\"money\":%d", selectedWeapon->id, selectedWeapon->price, m_moneyAmount);
+            }
             issueCommand ("buy;menuselect %d", selectedWeapon->buyGroup);
 
             if (isOldGame) {
@@ -1605,6 +1612,9 @@ void Bot::buyStuff () {
          }
 
          if (selectedWeapon != nullptr) {
+            if (telemetry.on ()) {
+               telemetry.event (ent (), "weapon_bought", "\"weapon\":%d,\"price\":%d,\"money\":%d", selectedWeapon->id, selectedWeapon->price, m_moneyAmount);
+            }
             issueCommand ("buy;menuselect %d", selectedWeapon->buyGroup);
 
             if (isOldGame) {
@@ -2296,6 +2306,10 @@ void Bot::clearTasks () {
    // this function resets bot tasks stack, by removing all entries from the stack.
 
    m_tasks.clear ();
+
+   if (telemetry.on ()) {
+      telemetry.taskReason (this, "reset");
+   }
 }
 
 void Bot::startTask (Task id, float desire, int data, float time, bool resume) {
@@ -2314,6 +2328,10 @@ void Bot::startTask (Task id, float desire, int data, float time, bool resume) {
    }
    m_tasks.emplace (filter[id].func, id, desire, data, time, resume);
    ignoreCollision ();
+
+   if (telemetry.on ()) {
+      telemetry.taskReason (this, "start");
+   }
 
    const auto tid = getCurrentTaskId ();
 
@@ -2357,6 +2375,10 @@ void Bot::clearTask (Task id) {
       return; // since normal task can be only once on the stack, don't remove it...
    }
 
+   if (telemetry.on ()) {
+      telemetry.taskReason (this, "clear");
+   }
+
    if (getCurrentTaskId () == id) {
       clearSearchNodes ();
       ignoreCollision ();
@@ -2386,6 +2408,10 @@ void Bot::completeTask () {
    do {
       m_tasks.pop ();
    } while (!m_tasks.empty () && !m_tasks.last ().resume);
+
+   if (telemetry.on ()) {
+      telemetry.taskReason (this, "complete");
+   }
 
    clearSearchNodes ();
 }
@@ -3245,6 +3271,10 @@ void Bot::update () {
       resetMovement ();
    }
    runMovement ();
+
+   if (telemetry.on ()) {
+      telemetry.think (this);
+   }
 }
 
 void Bot::logicDuringFreezetime () {
@@ -3739,6 +3769,10 @@ void Bot::takeDamage (edict_t *inflictor, int damage, int armor, int bits) {
    // other player.
 
    m_lastDamageType = bits;
+
+   if (telemetry.on ()) {
+      telemetry.damage (this, inflictor, damage, armor, bits);
+   }
 
    if (m_isCreature) {
       if (game.isPlayerEntity (inflictor) && game.isNullEntity (m_enemy)) {
