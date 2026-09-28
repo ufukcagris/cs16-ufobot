@@ -1629,8 +1629,15 @@ void Bot::newRound () {
    m_breakableOrigin.clear ();
    m_lastBreakable = nullptr;
 
-   m_timeDoorOpen = 0.0f;
-   m_timeHitDoor = 0.0f;
+   m_navHold = false;
+   m_progressNode = kInvalidNodeIndex;
+   m_lookAheadIndex = kInvalidNodeIndex;
+   m_linkFailCount = 0;
+
+   for (int i = 0; i < 2; ++i) {
+      m_linkFail[i] = kInvalidNodeIndex;
+      m_blockedLink[i] = kInvalidNodeIndex;
+   }
 
    for (auto &fall : m_fallDownPoint) {
       fall.clear ();
@@ -1708,6 +1715,11 @@ void Bot::newRound () {
    m_fixFallTimer.invalidate ();
    m_repathTimer.invalidate ();
    m_ladderRepathTimer.invalidate ();
+   m_ladderWaitTimer.invalidate ();
+   m_doorWaitTimer.invalidate ();
+   m_progressTimer.invalidate ();
+   m_blockedLinkTimer.invalidate ();
+   m_lookAheadTimer.invalidate ();
 
    for (auto &timer : m_chatterTimes) {
       timer = kMaxChatterRepeatInterval;

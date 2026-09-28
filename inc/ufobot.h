@@ -268,7 +268,7 @@ private:
    int m_needAvoidGrenade {}; // which direction to strafe away
    int m_campDirection {}; // camp Facing direction
    int m_campButtons {}; // buttons to press while camping
-   int m_tryOpenDoor {}; // attempt's to open the door
+   int m_tryOpenDoor {}; // door already used during current door wait
    int m_liftState {}; // state of lift handling
    int m_radioPercent {}; // radio usage percent (in response)
    int m_killsCount {}; // the kills count of a bot
@@ -282,8 +282,14 @@ private:
    float m_prevTime {}; // time previously checked movement speed
    float m_heavyTimestamp {}; // is it time to execute heavy-weight functions
    float m_prevSpeed {}; // speed some frames before
-   float m_timeDoorOpen {}; // time to next door open check
-   float m_timeHitDoor {}; // specific time after hitting the door
+   float m_navHoldSpeed {}; // forward speed forced while waiting at a ladder/door
+   float m_navHoldStrafe {}; // strafe speed forced while waiting at a ladder/door
+   float m_progressDist {}; // distance to current node at the start of progress window
+   int m_progressNode {}; // node the progress window belongs to
+   int m_linkFailCount {}; // consecutive no-progress windows on m_linkFail link
+   int m_linkFail[2] {}; // link (from, to) that failed recently
+   int m_lookAheadIndex {}; // next node found directly reachable by last look-ahead check
+   int m_blockedLink[2] {}; // link (from, to) this bot treats as blocked while m_blockedLinkTimer runs
    float m_lastChatTime {}; // time bot last chatted
    float m_chatSendTime {}; // alive chat reply is sent after typing delay
    float m_teamDropTime {}; // time to drop a weapon for poor teammate
@@ -368,6 +374,7 @@ private:
    bool m_jumpSequence {}; // next path link will be jump link
    bool m_isFallDown {}; // is it falling?
    bool m_botMovement {}; // bot movement allowed ?
+   bool m_navHold {}; // navigation wants to wait this frame (ladder queue, door)
 
    PathWalk m_pathWalk {}; // pointer to current node from path (main thread only)
    PathWalk m_pendingPathWalk {}; // path built by worker, guarded by m_pathFindLock, adopted by main thread
@@ -425,6 +432,11 @@ private:
    CountdownTimer m_fixFallTimer {}; // timer we're fixed fall last time
    CountdownTimer m_repathTimer {}; // bots is going to repath his route
    CountdownTimer m_ladderRepathTimer {}; // cooldown for backing off an occupied ladder
+   CountdownTimer m_ladderWaitTimer {}; // give up waiting for a busy ladder when elapsed
+   CountdownTimer m_doorWaitTimer {}; // give up waiting for a door when elapsed
+   CountdownTimer m_progressTimer {}; // progress window towards current node
+   CountdownTimer m_blockedLinkTimer {}; // m_blockedLink expires when elapsed
+   CountdownTimer m_lookAheadTimer {}; // throttles look-ahead traces
 
    RWrand rg {}; // all bots has own rng
 
@@ -548,7 +560,9 @@ private:
    void updatePracticeDamage (edict_t *attacker, int damage);
    void findShortestPath (int srcIndex, int destIndex);
    void findPath (int srcIndex, int destIndex, FindPath pathType = FindPath::Fast);
-   void syncFindPath (int srcIndex, int destIndex, FindPath pathType);
+   void syncFindPath (int srcIndex, int destIndex, FindPath pathType, int blockFrom, int blockTo);
+   void avoidCurrentLink ();
+   bool canLookAhead (int nextIndex);
    void debugMsgInternal (StringRef str);
    void frame ();
    void resetCollision ();

@@ -104,6 +104,8 @@ private:
 
    int m_length {};
    uint32_t m_noiseSeed {};
+   int m_blockFrom { kInvalidNodeIndex };
+   int m_blockTo { kInvalidNodeIndex };
 
    Array <int> m_constructedPath {};
    Array <int> m_smoothedPath {};
@@ -143,6 +145,12 @@ public:
    // set seed for per-bot edge cost noise
    void setNoiseSeed (uint32_t seed) {
       m_noiseSeed = seed;
+   }
+
+   // exclude a single directed link from the search (per-bot temporary block)
+   void setBlockedLink (int from, int to) {
+      m_blockFrom = from;
+      m_blockTo = to;
    }
 
    // set the g heuristic

@@ -611,8 +611,8 @@ void Bot::checkTerrain (const Vector &dirNormal) {
    const float minimalSpeed = isDucking () ? 7.0f : 10.0f;
    const auto randomProbeTime = rg (0.50f, 0.75f);
 
-   // standing still, no need to check?
-   if ((m_moveSpeed >= minimalSpeed || m_strafeSpeed >= minimalSpeed)
+   // standing still, no need to check? (backward and left strafe moves count as moving too)
+   if ((cr::abs (m_moveSpeed) >= minimalSpeed || cr::abs (m_strafeSpeed) >= minimalSpeed)
       && m_lastCollTime < game.time ()
       && tid != Task::Attack
       && tid != Task::Camp) {
@@ -651,6 +651,52 @@ void Bot::checkTerrain (const Vector &dirNormal) {
          else {
             m_firstCollideTime = 0.0f;
          }
+      }
+
+      // moving, but not getting closer to the node we're walking to (sliding along walls, circling, pushing into props)
+      if (m_moveToGoal
+         && m_destOrigin == m_pathOrigin
+         && graph.exists (m_currentNodeIndex)
+         && !isOnLadder ()
+         && (game.isNullEntity (m_hindrance) || m_hindrance->v.origin.distanceSq (pev->origin) > cr::sqrf (96.0f))) {
+
+         if (m_progressNode != m_currentNodeIndex) {
+            m_progressNode = m_currentNodeIndex;
+            m_progressDist = pev->origin.distance (m_pathOrigin);
+            m_progressTimer.start (0.75f);
+         }
+         else if (m_progressTimer.elapsed ()) {
+            const float dist = pev->origin.distance (m_pathOrigin);
+
+            if (dist > 24.0f && dist > m_progressDist - 16.0f) {
+               m_isStuck = true; // regular unstuck maneuvers first
+
+               const auto from = m_previousNodes[0];
+
+               if (m_linkFail[0] == from && m_linkFail[1] == m_currentNodeIndex) {
+                  ++m_linkFailCount;
+               }
+               else {
+                  m_linkFail[0] = from;
+                  m_linkFail[1] = m_currentNodeIndex;
+                  m_linkFailCount = 1;
+               }
+
+               // maneuvers didn't help, plan around this link for a while
+               if (m_linkFailCount >= 3) {
+                  avoidCurrentLink ();
+                  return;
+               }
+            }
+            else {
+               m_linkFailCount = 0;
+            }
+            m_progressDist = dist;
+            m_progressTimer.start (0.75f);
+         }
+      }
+      else {
+         m_progressNode = kInvalidNodeIndex;
       }
 
       // not stuck?
@@ -908,6 +954,9 @@ void Bot::checkTerrain (const Vector &dirNormal) {
             }
          }
       }
+   }
+   else {
+      m_progressNode = kInvalidNodeIndex; // not trying to move, restart progress window later
    }
 }
 
@@ -1200,28 +1249,93 @@ bool Bot::updateNavigation () {
          m_moveSpeed = cr::clamp (m_moveSpeed, 160.0f, pev->maxspeed);
       }
 
-      // special detection if someone is using the ladder (to prevent to have bots-towers on ladders)
-      for (const auto &client : util.getClients ()) {
-         if (!(client.flags & ClientFlags::Used)
-            || !(client.flags & ClientFlags::Alive)
-            || client.team != m_team
-            || client.ent == ent ()
-            || !(client.ent->v.movetype == MOVETYPE_FLY)) {
+      // ladder queue: about to enter a ladder someone else is on (or is closer to), wait aside until it's free
+      if (!isOnLadder () && !isPreviousLadder ()) {
+         const auto ladderDistanceSq2d = pev->origin.distanceSq2d (m_path->origin);
+         bool ladderBusy = false;
 
-            continue;
+         if (ladderDistanceSq2d < cr::sqrf (160.0f)) {
+            for (const auto &client : util.getClients ()) {
+               if (!(client.flags & ClientFlags::Used)
+                  || !(client.flags & ClientFlags::Alive)
+                  || client.team != m_team
+                  || client.ent == ent ()) {
+
+                  continue;
+               }
+               const auto otherDistanceSq2d = client.origin.distanceSq2d (m_path->origin);
+
+               // climbing this ladder
+               if (client.ent->v.movetype == MOVETYPE_FLY && otherDistanceSq2d < cr::sqrf (64.0f)) {
+                  ladderBusy = true;
+                  break;
+               }
+               auto other = bots[client.ent];
+
+               // another bot heads for the same ladder and is ahead of us
+               if (other != nullptr
+                  && other->m_currentNodeIndex == m_currentNodeIndex
+                  && !other->m_navHold
+                  && otherDistanceSq2d < ladderDistanceSq2d) {
+
+                  ladderBusy = true;
+                  break;
+               }
+            }
          }
-         const auto distanceSq = client.origin.distanceSq (pev->origin);
 
-         if (m_ladderRepathTimer.elapsed ()
-            && distanceSq < cr::sqrf (192.0f)
-            && cr::abs (client.origin.z - pev->origin.z) > 17.0f
-            && seesEntity (client.origin)) {
+         if (ladderBusy) {
+            if (!m_ladderWaitTimer.started ()) {
+               m_ladderWaitTimer.start (rg (6.0f, 8.0f));
+            }
+            else if (m_ladderWaitTimer.elapsed ()) {
+               avoidCurrentLink (); // waited long enough, go around
+               return false;
+            }
+            m_navHold = true;
+            m_navHoldSpeed = 0.0f;
+            m_navHoldStrafe = 0.0f;
+            m_navTimeset = game.time ();
 
-            const auto prevNodeIndexX2 = m_previousNodes[2];
+            // too close to the ladder, step back and a bit aside to clear the way (each bot picks own side)
+            if (ladderDistanceSq2d < cr::sqrf (80.0f)) {
+               const auto &forward = (m_path->origin - pev->origin).normalize2d_apx ();
+               const auto side = (entindex () & 1) ? 1.0f : -1.0f;
+               const auto &spot = pev->origin - forward * 24.0f + Vector (forward.y, -forward.x, 0.0f) * side * 24.0f;
 
-            if (graph.exists (prevNodeIndexX2)) {
-               m_ladderRepathTimer.start (2.0f); // don't re-plan every frame while the ladder is busy
-               findPath (m_currentNodeIndex, prevNodeIndexX2, m_pathType);
+               if (!isNotSafeToMove (spot)) {
+                  m_navHoldSpeed = -pev->maxspeed * 0.5f;
+                  m_navHoldStrafe = pev->maxspeed * 0.5f * side;
+               }
+            }
+         }
+         else {
+            m_ladderWaitTimer.invalidate ();
+         }
+      }
+
+      // both already on the ladder (e.g. someone entered from the other end), prevent bot-towers by backing off
+      else if (isOnLadder () && m_ladderRepathTimer.elapsed ()) {
+         for (const auto &client : util.getClients ()) {
+            if (!(client.flags & ClientFlags::Used)
+               || !(client.flags & ClientFlags::Alive)
+               || client.team != m_team
+               || client.ent == ent ()
+               || client.ent->v.movetype != MOVETYPE_FLY) {
+
+               continue;
+            }
+
+            if (client.origin.distanceSq (pev->origin) < cr::sqrf (192.0f)
+               && cr::abs (client.origin.z - pev->origin.z) > 17.0f
+               && seesEntity (client.origin)) {
+
+               const auto prevNodeIndexX2 = m_previousNodes[2];
+
+               if (graph.exists (prevNodeIndexX2)) {
+                  m_ladderRepathTimer.start (2.0f); // don't re-plan every frame while the ladder is busy
+                  findPath (m_currentNodeIndex, prevNodeIndexX2, m_pathType);
+               }
                break;
             }
          }
@@ -1246,23 +1360,47 @@ bool Bot::updateNavigation () {
       game.testLine (pev->origin, m_pathOrigin, TraceIgnore::Monsters, ent (), &tr);
 
       if (!game.isNullEntity (tr.pHit) && m_liftState == LiftState::None && game.isDoorEntity (tr.pHit)) {
-         const auto &origin = game.getEntityOrigin (tr.pHit);
-         const float distanceSq = pev->origin.distanceSq (origin);
+         const auto door = tr.pHit;
+         const float doorDistance = tr.flFraction * pev->origin.distance (m_pathOrigin);
+         const bool doorMoving = !door->v.velocity.empty () || !door->v.avelocity.empty ();
 
-         // if the door is near enough...
-         if (distanceSq < cr::sqrf (56.0f)) {
+         // if the door is near enough, use it once and wait for it instead of bumping into it
+         if (doorDistance < 96.0f) {
             ignoreCollision (); // don't consider being stuck
 
-            // also 'use' the door randomly
-            if (m_buttonPushTime < game.time () && rg.chance (50)) {
+            if (!m_doorWaitTimer.started ()) {
+               m_doorWaitTimer.start (rg (5.0f, 7.0f));
+               m_tryOpenDoor = 0;
+            }
+            else if (m_doorWaitTimer.elapsed ()) {
+               avoidCurrentLink (); // locked or needs a button nobody pressed, go around
+               return false;
+            }
+            m_navTimeset = game.time ();
+
+            if (doorMoving) {
+               m_navHold = true;
+               m_navHoldStrafe = 0.0f;
+
+               // step back if it swings/slides at us
+               m_navHoldSpeed = doorDistance < 40.0f ? -pev->maxspeed * 0.5f : 0.0f;
+            }
+            else if (m_tryOpenDoor == 0 && doorDistance < 64.0f) {
                // do not use door directly under xash, or we will get failed assert in gamedll code
                if (game.is (GameFlags::Xash3D)) {
                   pev->button |= IN_USE;
                }
                else {
-                  MDLL_Use (tr.pHit, ent ());
+                  MDLL_Use (door, ent ());
                }
                m_buttonPushTime = game.time () + 1.5f;
+               m_tryOpenDoor = 1;
+            }
+            else if (m_buttonPushTime > game.time () + 0.5f) {
+               // just used, give it a moment to start moving (pressing again would close it)
+               m_navHold = true;
+               m_navHoldSpeed = 0.0f;
+               m_navHoldStrafe = 0.0f;
             }
          }
 
@@ -1282,34 +1420,15 @@ bool Bot::updateNavigation () {
                m_navTimeset = game.time ();
             }
          }
-
-         // if bot hits the door, then it opens, so wait a bit to let it open safely
-         if (pev->velocity.lengthSq2d () < cr::sqrf (10.0f) && m_timeDoorOpen < game.time ()) {
-            if (m_timeHitDoor >= game.time ()) {
-               startTask (Task::Pause, TaskPri::Pause, kInvalidNodeIndex, game.time () + 0.5f, false);
-            }
-            m_timeDoorOpen = game.time () + 1.0f; // retry in 1 sec until door is open
-
-            ++m_tryOpenDoor;
-
-            // enemies behind the door are acquired by normal vision once it opens
-            if (m_tryOpenDoor > 4) {
-               m_tryOpenDoor = 0;
-
-               const auto prevNodeIndex = m_previousNodes[0];
-
-               // go back to prev node, if blocked for long time
-               if (graph.exists (prevNodeIndex)) {
-                  changeNodeIndex (prevNodeIndex);
-               }
-               m_timeHitDoor = game.time () + 3.0f;
-            }
-         }
+      }
+      else {
+         m_doorWaitTimer.invalidate ();
       }
    }
 
    float desiredDistanceSq = cr::sqrf (48.0f);
    const float nodeDistanceSq = pev->origin.distanceSq (m_pathOrigin);
+   bool plainNode = false; // no special reach rules for this node
 
    // initialize the radius for a special node type, where the node is considered to be reached
    if (m_pathFlags & NodeFlag::Lift) {
@@ -1346,6 +1465,7 @@ bool Bot::updateNavigation () {
    }
    else {
       desiredDistanceSq = cr::max (cr::sqrf (m_path->radius), desiredDistanceSq);
+      plainNode = true;
    }
    bool pathHasFlags = false;
 
@@ -1370,6 +1490,29 @@ bool Bot::updateNavigation () {
    // if just recalculated path, assume reached current node
    if (!m_repathTimer.elapsed () && !pathHasFlags) {
       desiredDistanceSq = cr::sqrf (48.0f);
+   }
+
+   // look-ahead: next node is directly reachable, turn towards it early instead of walking over this one (smoother corners).
+   // exact reach rules (flagged links, ladders, jumps, crouch, lost path) are never relaxed
+   if (plainNode
+      && !pathHasFlags
+      && m_lostReachableNodeTimer.elapsed ()
+      && nextIndex != kInvalidNodeIndex
+      && nodeDistanceSq > desiredDistanceSq
+      && nodeDistanceSq < cr::sqrf (100.0f)
+      && getTask ()->data != m_currentNodeIndex
+      && isOnFloor ()
+      && !isDucking ()) {
+
+      // ponytail: result cached for 0.2s, a line cleared from slightly further away is assumed still clear
+      if (m_lookAheadTimer.elapsed ()) {
+         m_lookAheadTimer.start (0.2f);
+         m_lookAheadIndex = canLookAhead (nextIndex) ? nextIndex : kInvalidNodeIndex;
+      }
+
+      if (m_lookAheadIndex == nextIndex) {
+         desiredDistanceSq = nodeDistanceSq + 1.0f;
+      }
    }
 
    // needs precise placement - check if we get past the point
@@ -2050,7 +2193,66 @@ int Bot::changeNodeIndex (int index) {
    m_pathFlags = m_path->flags;
    m_pathOrigin = m_path->origin;
 
+   // waits belong to the link we were taking
+   m_ladderWaitTimer.invalidate ();
+   m_doorWaitTimer.invalidate ();
+
    return m_currentNodeIndex; // to satisfy static-code analyzers
+}
+
+void Bot::avoidCurrentLink () {
+   // the link towards current node keeps failing (stuck, busy ladder, door won't open),
+   // treat it as blocked for a while and plan around it from the node we came from
+
+   const auto from = m_previousNodes[0];
+   const auto to = m_currentNodeIndex;
+
+   if (!graph.exists (from) || !graph.exists (to)) {
+      return;
+   }
+   m_blockedLink[0] = from;
+   m_blockedLink[1] = to;
+   m_blockedLinkTimer.start (rg (20.0f, 30.0f));
+
+   m_linkFailCount = 0;
+   m_progressNode = kInvalidNodeIndex;
+
+   auto destIndex = m_pathWalk.empty () ? getTask ()->data : m_pathWalk.last ();
+   changeNodeIndex (from);
+
+   if (graph.exists (destIndex) && destIndex != from) {
+      findPath (from, destIndex, m_pathType);
+   }
+   else {
+      clearSearchNodes ();
+   }
+}
+
+bool Bot::canLookAhead (int nextIndex) {
+   // can we head for the next node right away, cutting the corner at current node?
+
+   if (!graph.exists (nextIndex)
+      || (m_pathFlags & NodeFlag::Button)
+      || (graph[nextIndex].flags & (NodeFlag::Ladder | NodeFlag::Lift | NodeFlag::Crouch))
+      || AStarAlgo::cantSkipNode (m_currentNodeIndex, nextIndex, true)) {
+
+      return false;
+   }
+   const auto &dst = graph[nextIndex].origin;
+   TraceResult tr {};
+
+   // the whole body must fit on the straight line
+   game.testHull (pev->origin, dst, TraceIgnore::Monsters, human_hull, ent (), &tr);
+
+   if (tr.fStartSolid || tr.flFraction < 1.0f) {
+      return false;
+   }
+
+   // and there should be floor half-way (no cutting over gaps)
+   const auto &mid = (pev->origin + dst) * 0.5f;
+   game.testLine (mid, mid - Vector (0.0f, 0.0f, 80.0f), TraceIgnore::Monsters, ent (), &tr);
+
+   return tr.flFraction < 1.0f;
 }
 
 int Bot::findNearestNode () {
@@ -2603,20 +2805,7 @@ bool Bot::advanceMovement () {
 
                selectWeaponById (Weapon::Knife); // draw out the knife if we needed
             }
-
-            // bot not already on ladder but will be soon?
-            if ((graph[destIndex].flags & NodeFlag::Ladder) && !isOnLadder ()) {
-
-               // get ladder nodes used by other (first moving) bots
-               for (const auto &other : bots) {
-
-                  // if another bot uses this ladder, wait 3 secs
-                  if (other.get () != this && other->m_isAlive && other->m_currentNodeIndex == destIndex && other->isOnLadder ()) {
-                     startTask (Task::Pause, TaskPri::Pause, kInvalidNodeIndex, game.time () + 3.0f, false);
-                     return true;
-                  }
-               }
-            }
+            // busy ladders are queued in updateNavigation ()
          }
          changeNodeIndex (destIndex);
       }
@@ -3444,7 +3633,7 @@ void Bot::findShortestPath (int srcIndex, int destIndex) {
    m_pendingPathReady = true;
 }
 
-void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType) {
+void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType, int blockFrom, int blockTo) {
    // this function finds a path from srcIndex to destIndex;
 
    if (!m_pathFindLock.tryLock ()) {
@@ -3525,6 +3714,7 @@ void Bot::syncFindPath (int srcIndex, int destIndex, FindPath pathType) {
 
    // same bot keeps its route preferences for the whole round, different bots differ
    m_planner->setNoiseSeed (static_cast <uint32_t> (entindex ()) * 2654435761u ^ static_cast <uint32_t> (gameState.getRoundStartTime () * 10.0f));
+   m_planner->setBlockedLink (blockFrom, blockTo);
 
    m_repathTimer.start (0.5f);
    m_chosenGoalIndex = srcIndex;
@@ -3567,8 +3757,13 @@ void Bot::findPath (int srcIndex, int destIndex, FindPath pathType /*= FindPath:
 
    ++m_pendingJobs;
 
-   worker.enqueue ([this, srcIndex, destIndex, pathType] () {
+   // blocked link is captured here on the main thread, worker never reads bot timers
+   const bool hasBlock = !m_blockedLinkTimer.elapsed ();
+   const int blockFrom = hasBlock ? m_blockedLink[0] : kInvalidNodeIndex;
+   const int blockTo = hasBlock ? m_blockedLink[1] : kInvalidNodeIndex;
+
+   worker.enqueue ([this, srcIndex, destIndex, pathType, blockFrom, blockTo] () {
       PendingJobGuard guard { this };
-      syncFindPath (srcIndex, destIndex, pathType);
+      syncFindPath (srcIndex, destIndex, pathType, blockFrom, blockTo);
    });
 }

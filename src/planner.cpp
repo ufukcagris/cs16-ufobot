@@ -318,7 +318,7 @@ AStarResult AStarAlgo::find (int botTeam, int srcIndex, int destIndex, NodeAdder
 
       // now expand the current node
       for (const auto &child : graph[currentIndex].links) {
-         if (child.index == kInvalidNodeIndex) {
+         if (child.index == kInvalidNodeIndex || (currentIndex == m_blockFrom && child.index == m_blockTo)) {
             continue;
          }
          auto childRoute = &m_routes[child.index];

@@ -3404,6 +3404,8 @@ void Bot::logic () {
    adoptPendingPath ();
    resetMovement ();
 
+   m_navHold = false;
+
    // increase reaction time (0.3 per frame at the default 30 think fps)
    m_actualReactionTime += 9.0f * m_frameInterval;
    m_movedDistance = kMinMovedDistance + 0.1f; // length of different vector (distance bot moved)
@@ -3461,6 +3463,14 @@ void Bot::logic () {
    m_isUsingGrenade = false;
 
    executeTasks (); // execute current task
+
+   // navigation asked to wait (ladder queue, door), tasks may have set their own speeds after it
+   if (m_navHold) {
+      m_moveSpeed = m_navHoldSpeed;
+      m_strafeSpeed = m_navHoldStrafe;
+      m_checkTerrain = false;
+      m_progressNode = kInvalidNodeIndex;
+   }
    setAimDirection (); // choose aim direction
    updateLookAngles (); // and turn to chosen aim direction
    doFireWeapons (); // fire the weapons
@@ -3540,7 +3550,7 @@ void Bot::logic () {
    }
 
    // save the previous speed (for checking if stuck)
-   m_prevSpeed = cr::abs (m_moveSpeed);
+   m_prevSpeed = cr::max (cr::abs (m_moveSpeed), cr::abs (m_strafeSpeed));
    m_lastDamageType = -1; // reset damage
 }
 
