@@ -1,0 +1,42 @@
+diff --git a/cl_dll/draw_util.cpp b/cl_dll/draw_util.cpp
+index c585f3c..6bbace1 100644
+--- a/cl_dll/draw_util.cpp
++++ b/cl_dll/draw_util.cpp
+@@ -78,6 +78,22 @@ int Con_UtfProcessCharForce( int in )
+ 		return Q_UnicodeToCP1251( ch );
+ 	if( g_codepage == 1252 )
+ 		return Q_UnicodeToCP1252( ch );
++	if( g_codepage == 1254 )
++	{
++		// Turkish: Latin-1 except six letters, must match the engine's mapping
++		switch( ch )
++		{
++		case 0x011E: return 0xD0; // Ğ
++		case 0x0130: return 0xDD; // İ
++		case 0x015E: return 0xDE; // Ş
++		case 0x011F: return 0xF0; // ğ
++		case 0x0131: return 0xFD; // ı
++		case 0x015F: return 0xFE; // ş
++		case 0xD0: case 0xDD: case 0xDE: case 0xF0: case 0xFD: case 0xFE:
++			return '?';
++		}
++		return ch < 0xFF ? ch : '?';
++	}
+ 
+ 	return '?'; // not implemented yet
+ }
+diff --git a/cl_dll/hud_redraw.cpp b/cl_dll/hud_redraw.cpp
+index 1f2ad59..938a2f1 100644
+--- a/cl_dll/hud_redraw.cpp
++++ b/cl_dll/hud_redraw.cpp
+@@ -146,6 +146,10 @@ int CHud :: Redraw( float flTime, int intermission )
+ 	{
+ 		g_codepage = 1252;
+ 	}
++	else if( !stricmp( con_charset->string, "cp1254" ))
++	{
++		g_codepage = 1254;
++	}
+ 	else
+ 	{
+ 		g_codepage = 0;

@@ -1,0 +1,291 @@
+diff --git a/regamedll/dlls/hostage/hostage.cpp b/regamedll/dlls/hostage/hostage.cpp
+index 666b040..156c1b9 100644
+--- a/regamedll/dlls/hostage/hostage.cpp
++++ b/regamedll/dlls/hostage/hostage.cpp
+@@ -190,6 +190,7 @@ struct
+ 	{ HOSTAGE_CHATTER_DEATH_CRY, "hostage/hdie/hdeath1.wav" },
+ 	{ HOSTAGE_CHATTER_DEATH_CRY, "hostage/hdie/hdeath2.wav" },
+ 	{ HOSTAGE_CHATTER_DEATH_CRY, "hostage/hdie/hdeath3.wav" },
++	{ HOSTAGE_CHATTER_DEATH_CRY, "hostage/hdie/hdeath4.wav" },
+ };
+ 
+ LINK_ENTITY_TO_CLASS(hostage_entity, CHostage, CCSHostage)
+diff --git a/regamedll/dlls/hostage/hostage_improv.cpp b/regamedll/dlls/hostage/hostage_improv.cpp
+index c98a64f..619bb3a 100644
+--- a/regamedll/dlls/hostage/hostage_improv.cpp
++++ b/regamedll/dlls/hostage/hostage_improv.cpp
+@@ -1749,12 +1749,28 @@ void CHostageImprov::OnMoveToFailure(const Vector &goal, MoveToFailureType reaso
+ {
+ 	m_behavior.OnMoveToFailure(goal, reason);
+ 
+-	if (reason == FAIL_STUCK)
++	// a follower snapped back to where it has been just walks into the same obstacle again,
++	// the follow state gets it past the obstacle instead
++	if (reason == FAIL_STUCK && !IsFollowing())
+ 	{
+ 		ResetToKnownGoodPosition();
+ 	}
+ }
+ 
++void CHostageImprov::Teleport(const Vector &pos)
++{
++	UTIL_SetOrigin(m_hostage->pev, pos);
++	m_hostage->pev->velocity = Vector(0, 0, 0);
++
++	m_vel.x = 0;
++	m_vel.y = 0;
++
++	m_lastPosition = pos;
++	m_path.Invalidate();
++
++	SetKnownGoodPosition(pos);
++}
++
+ void CHostageImprov::Wiggle()
+ {
+ 	// for wiggling
+diff --git a/regamedll/dlls/hostage/hostage_improv.h b/regamedll/dlls/hostage/hostage_improv.h
+index 9141caf..44b6c17 100644
+--- a/regamedll/dlls/hostage/hostage_improv.h
++++ b/regamedll/dlls/hostage/hostage_improv.h
+@@ -121,6 +121,7 @@ public:
+ 	void SetKnownGoodPosition(const Vector &pos);
+ 	const Vector &GetKnownGoodPosition() const { return m_knownGoodPos; }
+ 	void ResetToKnownGoodPosition();
++	void Teleport(const Vector &pos);
+ 	void ResetJump();
+ 	void ApplyForce(Vector force);					// apply a force to the hostage
+ 	const Vector GetActualVelocity() const { return m_actualVel; }
+diff --git a/regamedll/dlls/hostage/hostage_states.h b/regamedll/dlls/hostage/hostage_states.h
+index 8881b38..7b829ca 100644
+--- a/regamedll/dlls/hostage/hostage_states.h
++++ b/regamedll/dlls/hostage/hostage_states.h
+@@ -185,6 +185,9 @@ public:
+ 	CBasePlayer *GetLeader() const { return m_leader; }
+ 
+ private:
++	void DropCrumb();								// remember where the leader stood
++	void HopAlongTrail(CHostageImprov *improv);		// stuck: move to the next free spot on the leader's trail
++
+ 	mutable EntityHandle<CBasePlayer> m_leader;
+ 	Vector m_lastLeaderPos;
+ 	bool m_isWaiting;
+@@ -192,8 +195,19 @@ private:
+ 	CountdownTimer m_makeWayTimer;
+ 	CountdownTimer m_impatientTimer;
+ 	CountdownTimer m_repathTimer;
+-	bool m_isWaitingForFriend;
+-	CountdownTimer m_waitForFriendTimer;
++
++	// leader's trail: spots the leader actually stood on, so we are guaranteed to fit there
++	struct Crumb
++	{
++		Vector pos;		// player origin (hull center)
++		bool ducking;
++	};
++	enum { MAX_CRUMBS = 64 };
++	Crumb m_crumb[MAX_CRUMBS];
++	int m_crumbCount;
++
++	Vector m_progressPos;			// where we were when we last made progress
++	CountdownTimer m_progressTimer;	// runs out when we have not made progress for too long
+ };
+ 
+ class HostageAnimateState: public HostageState
+diff --git a/regamedll/dlls/hostage/states/hostage_escape.cpp b/regamedll/dlls/hostage/states/hostage_escape.cpp
+index b9fd4d7..bc27b11 100644
+--- a/regamedll/dlls/hostage/states/hostage_escape.cpp
++++ b/regamedll/dlls/hostage/states/hostage_escape.cpp
+@@ -133,15 +133,20 @@ void HostageEscapeLookAroundState::OnExit(CHostageImprov *improv)
+ 
+ void HostageEscapeState::OnEnter(CHostageImprov *improv)
+ {
+-	const CCSBotManager::Zone *zone = TheCSBots()->GetRandomZone();
+-	if (zone)
+-	{
+-		m_toCoverState.SetRescueGoal(zone->m_center);
++	// the inner machine must know its owner even when there is nowhere to run to:
++	// OnUpdate() may switch it to m_toCoverState, which used a garbage owner pointer and crashed
++	m_behavior.Reset(improv);
+ 
+-		m_behavior.Reset(improv);
+-		m_behavior.SetState(&m_toCoverState);
++	const CCSBotManager::Zone *zone = TheCSBots() ? TheCSBots()->GetRandomZone() : nullptr;
++	if (!zone)
++	{
++		m_canEscape = false;
++		return;
+ 	}
+ 
++	m_toCoverState.SetRescueGoal(zone->m_center);
++	m_behavior.SetState(&m_toCoverState);
++
+ 	m_canEscape = true;
+ }
+ 
+diff --git a/regamedll/dlls/hostage/states/hostage_follow.cpp b/regamedll/dlls/hostage/states/hostage_follow.cpp
+index e8b3c27..537cce6 100644
+--- a/regamedll/dlls/hostage/states/hostage_follow.cpp
++++ b/regamedll/dlls/hostage/states/hostage_follow.cpp
+@@ -28,13 +28,75 @@
+ 
+ #include "precompiled.h"
+ 
++// no progress for this long while we should be moving means we are stuck
++const float followStuckTime = 2.0f;
++
++void HostageFollowState::DropCrumb()
++{
++	// only spots a standing (or crouching) player fit into, not jumps or ladders
++	if (!(m_leader->pev->flags & FL_ONGROUND) || m_leader->pev->movetype == MOVETYPE_FLY)
++		return;
++
++	const float crumbSpacing = 48.0f;
++	if (m_crumbCount > 0 && (m_crumb[(m_crumbCount - 1) % MAX_CRUMBS].pos - m_leader->pev->origin).IsLengthLessThan(crumbSpacing))
++		return;
++
++	Crumb &crumb = m_crumb[m_crumbCount++ % MAX_CRUMBS];
++	crumb.pos = m_leader->pev->origin;
++	crumb.ducking = (m_leader->pev->flags & FL_DUCKING) != 0;
++}
++
++void HostageFollowState::HopAlongTrail(CHostageImprov *improv)
++{
++	int first = Q_max(0, m_crumbCount - MAX_CRUMBS);
++
++	// the crumb nearest to us is where we are on the leader's trail
++	int nearest = -1;
++	float nearestRangeSq = 1e18f;
++	for (int i = first; i < m_crumbCount; i++)
++	{
++		float rangeSq = (m_crumb[i % MAX_CRUMBS].pos - improv->GetCentroid()).LengthSquared();
++		if (rangeSq < nearestRangeSq)
++		{
++			nearestRangeSq = rangeSq;
++			nearest = i;
++		}
++	}
++
++	if (nearest < 0)
++		return;
++
++	// the first crumb ahead of us that nobody stands on now
++	for (int i = nearest + 1; i < m_crumbCount; i++)
++	{
++		const Crumb &crumb = m_crumb[i % MAX_CRUMBS];
++
++		TraceResult result;
++		UTIL_TraceHull(crumb.pos, crumb.pos, dont_ignore_monsters, crumb.ducking ? head_hull : human_hull, improv->GetEntity()->edict(), &result);
++
++		if (result.fStartSolid || result.fAllSolid)
++			continue;
++
++		if (cv_hostage_debug.value != 0.0f)
++			CONSOLE_ECHO("%5.1f: Hostage stuck, hopped %.0f units along the leader's trail.\n", gpGlobals->time, (crumb.pos - improv->GetCentroid()).Length());
++
++		if (crumb.ducking)
++			improv->Crouch();
++
++		improv->Teleport(crumb.pos + Vector(0, 0, crumb.ducking ? VEC_DUCK_HULL_MIN.z : VEC_HULL_MIN.z));
++		return;
++	}
++}
++
+ void HostageFollowState::OnEnter(CHostageImprov *improv)
+ {
+ 	improv->Chatter(HOSTAGE_CHATTER_START_FOLLOW);
+ 	improv->Agree();
+ 
+ 	m_isWaiting = false;
+-	m_isWaitingForFriend = false;
++	m_crumbCount = 0;
++	m_progressPos = improv->GetFeet();
++	m_progressTimer.Start(followStuckTime);
+ 
+ 	improv->MoveTo(improv->GetFeet());
+ 
+@@ -65,16 +127,10 @@ void HostageFollowState::OnUpdate(CHostageImprov *improv)
+ 		return;
+ 	}
+ 
+-	real_t range = (m_leader->pev->origin - improv->GetCentroid()).Length();
+-
+-	const float maxPathLength = 3000.0f;
+-	const float giveUpRange = 1000.0f;
++	DropCrumb();
+ 
+-	if (range > giveUpRange || (improv->GetPath()->GetSegmentCount() > 0 && improv->GetPath()->GetLength() > maxPathLength))
+-	{
+-		improv->Idle();
+-		return;
+-	}
++	// never give up on a living leader, however far away they got
++	real_t range = (m_leader->pev->origin - improv->GetCentroid()).Length();
+ 
+ 	const float walkRange = m_stopRange + 50.0f;
+ 	const float continueRange = m_stopRange + 20.0f;
+@@ -107,23 +163,8 @@ void HostageFollowState::OnUpdate(CHostageImprov *improv)
+ 
+ 	if (!m_isWaiting)
+ 	{
+-		bool makeWay = improv->IsFriendInTheWay();
+-
+-		if (makeWay && !m_isWaitingForFriend)
+-		{
+-			m_isWaitingForFriend = true;
+-			m_waitForFriendTimer.Start(15.0);
+-
+-			improv->Stop();
+-			return;
+-		}
+-
+-		if (makeWay && !m_waitForFriendTimer.IsElapsed())
+-		{
+-			improv->Stop();
+-			return;
+-		}
+-
++		// don't stop for whoever is in front of us (other hostages, even corpses counted),
++		// personal space pushes us around them
+ 		if (improv->GetPath()->GetSegmentCount() <= 0 && m_repathTimer.IsElapsed())
+ 		{
+ 			improv->MoveTo(m_leader->pev->origin);
+@@ -144,9 +185,26 @@ void HostageFollowState::OnUpdate(CHostageImprov *improv)
+ 			m_lastLeaderPos = m_leader->pev->origin;
+ 		}
+ 
++		// whatever holds us (geometry, a doorway jam, an unreachable ledge, a broken nav mesh),
++		// don't stay there: step forward along the leader's own trail
++		const float progressRange = 40.0f;
++		bool moved = (improv->GetFeet() - m_progressPos).IsLengthGreaterThan(progressRange);
++		if (moved || m_progressTimer.IsElapsed())
++		{
++			if (!moved)
++				HopAlongTrail(improv);
++
++			m_progressPos = improv->GetFeet();
++			m_progressTimer.Start(followStuckTime);
++		}
++
+ 		return;
+ 	}
+ 
++	// waiting next to the leader is not being stuck
++	m_progressPos = improv->GetFeet();
++	m_progressTimer.Start(followStuckTime);
++
+ 	if (m_impatientTimer.IsElapsed() && !TheCSBots()->IsRoundOver())
+ 	{
+ 		m_impatientTimer.Start(RANDOM_FLOAT(20.0, 30.0));
+diff --git a/regamedll/game_shared/bot/simple_state_machine.h b/regamedll/game_shared/bot/simple_state_machine.h
+index 866a78f..30df9a9 100644
+--- a/regamedll/game_shared/bot/simple_state_machine.h
++++ b/regamedll/game_shared/bot/simple_state_machine.h
+@@ -62,6 +62,7 @@ class SimpleStateMachine
+ public:
+ 	SimpleStateMachine()
+ 	{
++		m_userData = T();
+ 		m_state = nullptr;
+ 	}
+ 	void Reset(T userData)

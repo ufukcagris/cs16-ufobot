@@ -1,0 +1,350 @@
+* Uses Opus Codec.\nOpen, royalty-free, highly versatile audio codec.	* Opus Codec kullanır.\nAçık, telifsiz ve çok yönlü bir ses kodeğidir.
+Activate	Etkinleştir
+Add server	Sunucu ekle
+Add, remove, edit touch buttons	Dokunmatik düğmeleri ekle, kaldır, düzenle
+Additive	Katmanlı
+Adv. Controls	Gelişmiş Kontroller
+Adv. Options	Gelişmiş Ayarlar
+Allow download	İndirmeye izin ver
+Allow download of files from servers	Sunuculardan dosya indirilmesine izin ver
+Alpha	Saydamlık
+Alpha:	Saydamlık:
+Apply selected profile	Seçili profili uygula
+Auto buy ammo	Otomatik mermi al
+Auto scale HUD	HUD'u otomatik ölçekle
+Axis binding map	Eksen atama haritası
+Blue	Mavi
+Blue:	Mavi:
+Borderless	Kenarlıksız
+Built-in device gyroscope options	Cihazın dahili jiroskop ayarları
+Built-in touch actions	Dahili dokunmatik eylemler
+Builtin on-screen keyboard	Dahili ekran klavyesi
+CStrike_CalibreLabel	KALİBRE
+CStrike_ClipCapacityLabel	ŞARJÖR KAPASİTESİ
+CStrike_MuzzleEnergyLabel	NAMLU ENERJİSİ
+CStrike_MuzzleVelocityLabel	NAMLU ÇIKIŞ HIZI
+CStrike_OriginLabel	MENŞE ÜLKE
+CStrike_PriceLabel	FİYAT
+CStrike_ProjectileWeightLabel	MERMİ AĞIRLIĞI
+CStrike_RateOfFireLabel	ATIŞ HIZI
+CStrike_WeightEmptyLabel	AĞIRLIK (BOŞ)
+CStrike_WeightLoadedLabel	AĞIRLIK (DOLU)
+Cancel file selection	Dosya seçimini iptal et
+Cap your game frame rate	Oyunun kare hızını sınırla
+Causes the screen to 'spring' back to looking straight ahead when you move forward	İleri yürüdüğünde bakışın kendiliğinden düz ileriye döner
+Change gamepad axis and button settings	Oyun kolu eksen ve düğme ayarlarını değiştir
+Change keyboard, mouse, touch and joystick settings.	Klavye, fare, dokunmatik ve oyun kolu ayarlarını değiştir.
+Change screen size, video mode, gamme and glare reduction.	Ekran boyutu, görüntü modu, gama ve parlama azaltma ayarlarını değiştir.
+Change sound volume and quality.	Ses seviyesini ve kalitesini değiştir.
+Change touch settings and buttons	Dokunmatik ayarlarını ve düğmelerini değiştir
+Changing level on server	Sunucuda harita değişiyor
+Check the Internet for updates?	İnternette güncelleme aransın mı?
+Choose logo color	Logo rengini seç
+Choose your player name, and select visual options for your character	Oyuncu adını seç ve karakterinin görünüm ayarlarını yap
+Colors	Renkler
+Command	Komut
+Command rate (cl_cmdrate)	Komut hızı (cl_cmdrate)
+Command:	Komut:
+Connection problem	Bağlantı sorunu
+Controls	Kontroller
+Crosshair	Nişangâh
+Cstrike_Arctic	&3 ARCTIC AVENGERS
+Cstrike_AutoSelect_Label	Otomatik Seç, rastgele bir karakter modeli seçer.
+Cstrike_Auto_Select	&5 OTOMATİK SEÇ
+Cstrike_BuyMenuAutobuy	&A OTOMATİK SATIN AL
+Cstrike_BuyMenuRebuy	&R ÖNCEKİLERİ TEKRAR AL
+Cstrike_Buy_Menu	Satın Alma Menüsü
+Cstrike_CT_Forces	&2 ANTİ-TERÖR TİMİ
+Cstrike_Cancel	&0 İPTAL
+Cstrike_DescriptionLabel	AÇIKLAMA
+Cstrike_Equipment	&8 TEÇHİZAT
+Cstrike_EquipmentLabel	TEÇHİZAT AL
+Cstrike_GIGN	&4 GIGN
+Cstrike_GSG9	&2 GSG-9
+Cstrike_Guerilla	&4 GUERILLA WARFARE
+Cstrike_Join_Class	SINIF SEÇ
+Cstrike_Join_Team	TAKIM SEÇ
+Cstrike_L337_Krew	&2 ELITE CREW
+Cstrike_MachineGuns	&5 MAKİNELİ TÜFEKLER
+Cstrike_MachinegunsLabel	MAKİNELİ TÜFEK AL (ANA SİLAH)
+Cstrike_Menu_Spectate	&6 İZLE
+Cstrike_Militia	&5 MIDWEST MILITIA
+Cstrike_Pistols	&1 TABANCALAR
+Cstrike_PistolsLabel	TABANCA AL (YAN SİLAH)
+Cstrike_Prim_Ammo	&6 ANA SİLAH MERMİSİ
+Cstrike_Rifles	&4 TÜFEKLER
+Cstrike_RiflesLabel	TÜFEK AL (ANA SİLAH)
+Cstrike_SAS	&3 SAS
+Cstrike_Sec_Ammo	&7 YAN SİLAH MERMİSİ
+Cstrike_Select_Category	KATEGORİ SEÇ
+Cstrike_Shotguns	&2 POMPALILAR
+Cstrike_ShotgunsLabel	POMPALI AL (ANA SİLAH)
+Cstrike_Spetsnaz	&5 SPETSNAZ
+Cstrike_SubMachineGuns	&3 HAFİF MAKİNELİLER
+Cstrike_SubmachinegunsLabel	HAFİF MAKİNELİ AL (ANA SİLAH)
+Cstrike_Team_AutoAssign	&5 OTOMATİK ATA
+Cstrike_Terror	&1 PHOENIX CONNEXION
+Cstrike_Terrorist_Forces	&1 TERÖRİSTLER
+Cstrike_TitlesTXT_Map_Description_not_available	Harita açıklaması mevcut değil.
+Cstrike_Urban	&1 SEAL TEAM 6
+Cstrike_VIP_Team	&3 VIP
+DSL or PPTP with limited packet size	Paket boyutu sınırlı DSL veya PPTP
+Deadzones	Ölü bölgeler
+Delete	Sil
+Delete saved game	Kayıtlı oyunu sil
+Delete selected button	Seçili düğmeyi sil
+Delete selected button?	Seçili düğme silinsin mi?
+Delete selected profile?	Seçili profil silinsin mi?
+Delete this saved game?	Bu kayıt silinsin mi?
+Detail textures	Detay dokuları
+Direct	Doğrudan
+Direction:	Yön:
+Disable DSP effects	DSP efektlerini kapat
+Disconnect from server.	Sunucuyla bağlantını kes.
+Done	Tamam
+Dot	Nokta
+Downloading %s \nfrom %s	%s indiriliyor \nKaynak: %s
+During play, you can quickly save your game by pressing %s.\nLoad this game again by pressing %s.	Oyun sırasında %s tuşuna basarak hızlıca kayıt alabilirsin.\nBu kaydı tekrar yüklemek için %s tuşuna bas.
+Dynamic move	Harekete göre açılma
+Dynamic scale	Dinamik ölçek
+Editor	Düzenleyici
+Enable Built-in Gyroscope	Dahili jiroskopu etkinleştir
+Enable Gamepad Gyroscope	Oyun kolu jiroskopunu etkinleştir
+Enable acceleration	İvmelenmeyi etkinleştir
+Enable builtin on-screen keyboard in case your platform doesn't have any	Platformunda ekran klavyesi yoksa dahili klavyeyi etkinleştir
+Enable developer console	Geliştirici konsolunu etkinleştir
+Enable or disable grid	Izgarayı aç veya kapat
+Enable or disable touch controls	Dokunmatik kontrolleri aç veya kapat
+Enable the weapon aiming crosshair	Silah nişangâhını etkinleştir
+Enable touch	Dokunmatiği etkinleştir
+Enable using game controller in game	Oyunda oyun kolu kullanımını etkinleştir
+Enable vibration	Titreşimi etkinleştir
+Enables enhanced crosshair	Gelişmiş nişangâhı etkinleştirir
+Enhanced crosshair	Gelişmiş nişangâh
+Enter server Internet address\n(e.g., 209.255.10.255:27015)	Sunucunun internet adresini gir\n(ör. 209.255.10.255:27015)
+Evdev input (root)	Evdev girdisi (root)
+Exponent	Üs
+Exponent factor, more aggressive (touch_exp_mult)	Üstel çarpan, daha agresif (touch_exp_mult)
+FPS limit	FPS sınırı
+Favorite	Favori
+Favorites	Favoriler
+Forward	İleri
+Forward movement sensitivity	İleri hareket hassasiyeti
+Fullscreen	Tam ekran
+Game options	Oyun ayarları
+Gap	Boşluk
+Gap, use weapon value	Boşluk, silah değerini kullan
+Go back to the Main Menu.	Ana menüye dön.
+Go back to the Main menu	Ana menüye dön
+Go back to the previous menu	Önceki menüye dön
+Go back to the previous menu.	Önceki menüye dön.
+Green	Yeşil
+Green:	Yeşil:
+Grid	Izgara
+Gyro pitch deadzone	Jiroskop dikey ölü bölgesi
+Gyro roll deadzone	Jiroskop yatış ölü bölgesi
+Gyro yaw deadzone	Jiroskop yatay ölü bölgesi
+Gyroscope	Jiroskop
+Hide	Gizle
+History	Geçmiş
+Horizontal	Yatay
+Horizontal gyro sensitivity	Yatay jiroskop hassasiyeti
+Horizontal look sensitivity	Yatay bakış hassasiyeti
+Horizontal wheel	Yatay tekerlek
+How many commands sent to server per second	Sunucuya saniyede kaç komut gönderileceği
+How many updates sent from server per second	Sunucudan saniyede kaç güncelleme alınacağı
+IP	IP
+If you do not have touchscreen, or joystick, you will not be able to play without mouse.\nAre you sure to disable mouse?	Dokunmatik ekranın ya da oyun kolun yoksa fare olmadan oynayamazsın.\nFareyi kapatmak istediğine emin misin?
+Ignore mouse	Fareyi yok say
+Ignore mouse input	Fare girdisini yok say
+In combination with your mouse look modifier, causes left-right movements to strafe instead of turn	Fareyle bakış tuşuyla birlikte kullanıldığında sağa-sola hareketler dönmek yerine yana kaydırır
+Increase look precision	Bakış hassasiyetini artır
+Input devices	Giriş aygıtları
+Internet game	İnternet oyunu
+Invalid address	Geçersiz adres
+Invalid maxplayers value entered.\nPlease enter a value from 2 to %d.	Geçersiz oyuncu sayısı girildi.\nLütfen 2 ile %d arasında bir değer gir.
+Invalid protocol	Geçersiz protokol
+Invert	Ters çevir
+Invert forward movement axis	İleri hareket eksenini ters çevir
+Invert horizontal gyro axis	Yatay jiroskop eksenini ters çevir
+Invert pitch axis	Dikey bakış eksenini ters çevir
+Invert roll gyro axis	Yatış jiroskop eksenini ters çevir
+Invert side movement axis	Yan hareket eksenini ters çevir
+Invert vertical gyro axis	Dikey jiroskop eksenini ters çevir
+Invert yaw axis	Yatay bakış eksenini ters çevir
+Join a network game will exit any current game, OK to exit?	Bir ağ oyununa katılmak mevcut oyunu sonlandıracak. Çıkmak istediğine emin misin?
+Join game	Oyuna katıl
+Keep this resolution? %i seconds remaining	Bu çözünürlük kalsın mı? %i saniye kaldı
+Kills	Leş
+LAN game	LAN oyunu
+Limit traffic (bytes per second)	Trafiği sınırla (bayt/saniye)
+Lock	Kilitle
+Lock button editing	Düğme düzenlemeyi kilitle
+Logo Color	Logo Rengi
+Look (touchpad)	Bakış (dokunmatik yüzey)
+Look X	Bakış X
+Look Y	Bakış Y
+Look precision	Bakış hassasiyeti
+Look spring	Bakış yayı
+Look strafe	Bakışla yana kayma
+MP	MP
+Move (D-Pad)	Hareket (D-Pad)
+Move (centered joystick)	Hareket (ortalanmış joystick)
+Move (joystick)	Hareket (joystick)
+Mute when inactive	Arka plandayken sesi kapat
+Name	İsim
+Need for some servers. Will disable mouse in menu too	Bazı sunucular için gerekli. Menüde de fareyi devre dışı bırakır
+Network speed (rate)	Ağ hızı (rate)
+New Button:	Yeni Düğme:
+New Profile:	Yeni Profil:
+No logo	Logo yok
+No preview	Önizleme yok
+Nonlinear looking (touch_nonlinear_look)	Doğrusal olmayan bakış (touch_nonlinear_look)
+Normal internet connection	Normal internet bağlantısı
+Not supported on your GPU	Ekran kartın desteklemiyor
+On-screen controls for touchscreen	Dokunmatik ekran için ekran kontrolleri
+Open interactive editor	Etkileşimli düzenleyiciyi aç
+Overbrights	Aşırı parlaklık (overbright)
+Padding	Dolgu
+Pick	Seç
+Pick command	Komut seç
+Pick command from key bindings list	Tuş atamaları listesinden komut seç
+Ping	Ping
+Pitch	Dikey bakış
+Play the demo chapter on selected difficulty	Demo bölümünü seçili zorlukta oyna
+Player Name	Oyuncu Adı
+Players	Oyuncular
+Please, choose another player name	Lütfen başka bir oyuncu adı seç
+Power acceleration factor (touch_pow_factor)	Üstel ivme katsayısı (touch_pow_factor)
+Power factor	Üs katsayısı
+Power multiplier	Üs çarpanı
+Pre-multiplier for pow (touch_pow_mult)	Üs için ön çarpan (touch_pow_mult)
+Preset:	Hazır ayar:
+Presets:	Hazır ayarlar:
+Press a key or button	Bir tuşa veya düğmeye bas
+Press this to enable full mouse and keyboard control on Android	Android'de tam fare ve klavye kontrolü için buna bas
+Previews	Önizlemeler
+Profiles:	Profiller:
+Really disconnect?	Bağlantıyı kesmek istediğine emin misin?
+Red	Kırmızı
+Red:	Kırmızı:
+Refresh	Yenile
+Reset	Sıfırla
+Reset all buttons?	Tüm düğmeler sıfırlansın mı?
+Reset sensitivity options?	Hassasiyet ayarları sıfırlansın mı?
+Reset touch to default state	Dokunmatiği varsayılana sıfırla
+Roll	Yatış
+SP	SP
+Save as new button	Yeni düğme olarak kaydet
+Save changed and go back to the Customize Menu	Değişiklikleri kaydet ve Özelleştir menüsüne dön
+Save new profile	Yeni profili kaydet
+Save\\Load Game	Kaydet/Yükle
+Screen size	Ekran boyutu
+Select	Seç
+Select network mode:	Ağ modunu seç:
+Select texture from list	Listeden doku seç
+Sensitivity	Hassasiyet
+Server 'ping' time:	Sunucu ping süresi:
+Server IP address:	Sunucu IP adresi:
+Server Options	Sunucu Ayarları
+Server Rule	Sunucu Kuralı
+Server already in favorites	Sunucu zaten favorilerde
+Server hostname:	Sunucu adı:
+Set axis binding	Eksen ata
+Set button additive draw mode	Düğmeyi katmanlı çizim moduna al
+Set grid size	Izgara boyutunu ayarla
+Set up a Counter-Strike game on a local area network.	Yerel ağda bir Counter-Strike oyunu kur.
+Set video modes and configure 3D accelerators.	Görüntü modlarını ayarla ve 3D hızlandırıcıları yapılandır.
+Set video options such as screen size, gamma and image quality.	Ekran boyutu, gama ve görüntü kalitesi gibi görüntü ayarlarını yap.
+Show 3D preview	3D önizlemeyi göster
+Show button only in multiplayer	Düğmeyi yalnızca çok oyunculuda göster
+Show button only in singleplayer	Düğmeyi yalnızca tek oyunculuda göster
+Show/hide button	Düğmeyi göster/gizle
+Side	Yan
+Side movement sensitivity	Yan hareket hassasiyeti
+Sideways tilt gyro sensitivity	Yana yatırma jiroskop hassasiyeti
+Size	Boyut
+Skip	Geç
+Slow connection mode (64kbps)	Yavaş bağlantı modu (64kbps)
+Spectate game	Oyunu izle
+Spectate internet games	İnternet oyunlarını izle
+Starting a new game will exit any current game, OK to exit?	Yeni bir oyun başlatmak mevcut oyunu sonlandıracak. Çıkmak istediğine emin misin?
+StringsList_188	Oyuna geri dön.
+StringsList_189	Yeni bir oyun başlat.
+StringsList_190	%s oynamayı öğren
+StringsList_191	Önceden kaydedilmiş bir oyunu yükle.
+StringsList_192	Kayıtlı bir oyunu yükle ya da mevcut oyunu kaydet.
+StringsList_193	Oyun ayarlarını değiştir, kontrolleri yapılandır
+StringsList_194	Beni oku dosyasını görüntüle.
+StringsList_196	%s oyunundan çık
+StringsList_198	%s sunucularını ara, karakterini yapılandır
+StringsList_200	%s oyununu 'kolay' zorlukta oyna
+StringsList_201	%s oyununu 'orta' zorlukta oyna
+StringsList_202	%s oyununu 'zor' zorlukta oyna
+StringsList_234	Eğitim Parkuru'nu başlatmak mevcut oyunu\nsonlandıracak. Çıkmak istediğine emin misin?
+StringsList_235	Kaydetmeden %s oyunundan\nçıkmak istediğine emin misin?
+StringsList_240	Yeni bir oyun başlatmak mevcut oyunu\nsonlandıracak. Çıkmak istediğine emin misin?
+StringsList_400	Valve'ın diğer oyunlarını keşfet
+StringsList_530	Özel bir oyun seç
+Stripes:	Şeritler:
+T-Shape	T şekli
+Texture alpha channel	Doku saydamlık kanalı
+Texture blue channel	Doku mavi kanalı
+Texture filtering	Doku filtreleme
+Texture green channel	Doku yeşil kanalı
+Texture red channel	Doku kırmızı kanalı
+Texture:	Doku:
+Thickness	Kalınlık
+Time	Süre
+Title	Başlık
+Toggle mouse, touch controls	Fare ve dokunmatik kontrolleri aç/kapat
+Too many lost packets while connecting!\nPlease select network settings	Bağlanırken çok fazla paket kaybedildi!\nLütfen ağ ayarlarını seç
+Touch	Dokunmatik
+Touch buttons	Dokunmatik düğmeler
+Touch options	Dokunmatik ayarları
+Touch sensitivity and profile options	Dokunmatik hassasiyet ve profil ayarları
+Turns on console when engine was run without -console or -dev parameter	Motor -console veya -dev parametresi olmadan başlatıldığında konsolu açar
+Unfavorite	Favorilerden çıkar
+Update rate (cl_updaterate)	Güncelleme hızı (cl_updaterate)
+Use Alpha DSP effects	Alpha DSP efektlerini kullan
+Use NAT Bypass instead of direct mode	Doğrudan mod yerine NAT atlatma kullan
+Use VBO	VBO kullan
+Use device motion sensors for aiming	Nişan almak için cihazın hareket sensörlerini kullan
+Use gamepad motion sensors for aiming	Nişan almak için oyun kolunun hareket sensörlerini kullan
+Use selected file	Seçili dosyayı kullan
+Value	Değer
+Ver	Sürüm
+Vertical	Dikey
+Vertical gyro sensitivity	Dikey jiroskop hassasiyeti
+Vertical look sensitivity	Dikey bakış hassasiyeti
+Vertical wheel	Dikey tekerlek
+Vibration	Titreşim
+Video modes	Görüntü modları
+Video options	Görüntü ayarları
+View Readme	Beni Oku
+View a list of Counter-Strike game servers and join the one of your choice.	Counter-Strike sunucularını listele ve istediğine katıl.
+View game info	Oyun bilgilerini görüntüle
+Visit web site	Web sitesini ziyaret et
+WON background is not available	WON arka planı mevcut değil
+Water ripples	Su dalgalanmaları
+Window mode	Pencere modu
+Windowed	Pencereli
+Yaw	Yatay bakış
+^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings.	^1UYARI: Bu deneysel bir seçenek, açmak modları bozabilir!^7\n\nAyarları uygulamak için oyunu yeniden başlat ya da sunucuya yeniden bağlan.
+any	hepsi
+any map	tüm haritalar
+empty	boş
+full	dolu
+not empty	boş değil
+not full	dolu değil
+ping	ping
+Right Trigger	Sağ Tetik
+Left Trigger	Sol Tetik
+NOT BOUND	ATANMADI
+Custom	Özel
+Pride	Onur
+Lesbian	Lezbiyen
+Gay	Gey
+Trans	Trans
+Pan	Pan
+Nonbinary	Non-binary

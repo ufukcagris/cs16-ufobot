@@ -1,0 +1,262 @@
+GameUI_ReverseMouse	Fareyi ters çevir
+GameUI_ReverseMouseLabel	Farenin yukarı-aşağı eksenini ters çevir
+GameUI_MouseLook	Fareyle bakış
+GameUI_MouseLookLabel	Etrafa bakmak için fareyi kullan
+GameUI_MouseFilter	Fare filtresi
+GameUI_MouseFilterLabel	Fare hareketini yumuşat
+GameUI_MouseSensitivity	Fare hassasiyeti
+GameUI_Joystick	Oyun kolu
+GameUI_JoystickLabel	Oyun kolunu etkinleştir
+GameUI_JoystickLook	Oyun koluyla bakış
+GameUI_JoystickLookLabel	Etrafa bakmak için oyun kolunu kullan
+GameUI_AutoAim	Otomatik nişan
+GameUI_AutoaimLabel	Düşmanlara otomatik olarak nişan alır
+GameUI_ContentLock	İçerik kilidi
+GameUI_Content	İçerik
+GameUI_ContentRestart	Not: Bazı içerik ayarlarını değiştirmek oyunun kapanıp yeniden başlamasına neden olur.
+GameUI_ContentLockLabel	Küçük yaştaki oyunculara uygun olmayan görselleri kapatmak için bu düğmeye bas ve bir şifre gir.
+GameUI_ContentStatusDisabled	İçerik kilidini açmak için bir şifre gir.
+GameUI_ContentStatusEnabled	İçerik kilidini kapatmak için şifreyi gir.
+GameUI_Enable	Etkinleştir
+GameUI_Disable	Devre dışı bırak
+GameUI_PasswordPrompt	Lütfen bir şifre gir
+GameUI_PasswordDisablePrompt	Lütfen şifreyi gir
+GameUI_PasswordReentryPrompt	Şifreyi tekrar gir
+GameUI_Cancel	İptal
+GameUI_Apply	Uygula
+GameUI_DemoPlayer	Demo Oynatıcı
+GameUI_LoadDemo	Demo Dosyası Seç
+GameUI_Load	Yükle
+GameUI_DemoFile	Demo Dosyası
+GameUI_Map	Harita
+GameUI_Close	Kapat
+GameUI_NeverShowButton	Bu pencereyi bir daha gösterme
+GameUI_LoadGameHelp	Aşağıdaki listeden kayıtlı bir oyun seç, ardından 'Oyun Yükle'ye bas.
+GameUI_LoadGame	Oyun Yükle
+GameUI_MultiplayerAdvanced	Gelişmiş Çok Oyunculu Ayarları
+GameUI_MultiplayerCustomize	Çok Oyunculu Özelleştir
+GameUI_Multiplayer	Çok Oyunculu
+GameUI_OK	Tamam
+GameUI_AdvancedEllipsis	Gelişmiş...
+GameUI_AdvancedNoEllipsis	Gelişmiş
+GameUI_PlayerName	Oyuncu adı
+GameUI_PrimaryColor	Ana renk
+GameUI_SecondaryColor	İkincil renk
+GameUI_HighModels	Yüksek kaliteli modeller kullan
+GameUI_PlayerModel	Oyuncu modeli
+GameUI_SpraypaintImage	Sprey resmi
+GameUI_SpraypaintServerNote	Sprey resmindeki değişiklikler bir sunucuya katıldığında geçerli olur.
+GameUI_NewGame	Yeni Oyun
+GameUI_NewGameHelpText	Bir zorluk seviyesi ya da Eğitim Parkuru'nu seç,\nardından 'Oyna'ya bas.
+GameUI_NewGameHelpTextUplink	Ana hikâye için bir zorluk seviyesi seç ya da\nUplink'i veya Eğitim Parkuru'nu seç, ardından\n'Oyna'ya bas.
+GameUI_Difficulty	Zorluk Seç
+GameUI_TrainingRoom	Eğitim Parkuru
+GameUI_PlayGame	Half-Life Oyna
+GameUI_PlayGame_Alt	Half-Life: Uplink Oyna
+GameUI_Easy	Kolay
+GameUI_Medium	Orta
+GameUI_Hard	Zor
+GameUI_Play	Oyna
+GameUI_EnableEAX	EAX Donanım Desteğini Etkinleştir
+GameUI_EnableA3D	A3D Donanım Desteğini Etkinleştir
+GameUI_SoundEffectVolume	Ses efektleri seviyesi
+GameUI_HEVSuitVolume	HEV giysisi ses seviyesi
+GameUI_MP3Volume	MP3 ses seviyesi *
+GameUI_SoundQuality	Ses kalitesi
+GameUI_High	Yüksek
+GameUI_Low	Düşük
+GameUI_UseDefaults	Varsayılanları Kullan
+GameUI_SetNewKey	Tuşu düzenle
+GameUI_ClearKey	Tuşu Temizle
+GameUI_Action	Eylem
+GameUI_KeyButton	TUŞ/DÜĞME
+GameUI_Alternate	ALTERNATİF
+GameUI_Windowed	Pencere modu
+GameUI_Renderer	Oluşturucu
+GameUI_Software	Yazılım
+GameUI_OpenGL	OpenGL
+GameUI_D3D	D3D
+GameUI_Brightness	Parlaklık
+GameUI_Gamma	Gama
+GameUI_Resolution	Çözünürlük
+GameUI_VideoRestart	Not: Bazı görüntü ayarlarını değiştirmek oyunun kapanıp yeniden başlamasına neden olur.
+GameUI_EnableVoice	Bu oyunda sesli konuşmayı etkinleştir
+GameUI_BoostMicrophone	Mikrofon kazancını artır
+GameUI_MicrophoneVolume	Mikrofon Seviyesi
+GameUI_ReceiveVolume	Gelen Ses Seviyesi
+GameUI_TestMicrophone	Mikrofonu Test Et
+GameUI_StopTestMicrophone	Mikrofon Testini Durdur
+GameUI_VoiceReceiveVolume	Gelen konuşma sesi seviyesi *
+GameUI_VoiceTransmitVolume	Giden konuşma sesi seviyesi *
+GameUI_SaveGame	Oyunu Kaydet
+GameUI_SaveGameHelp	Yeni bir dosya oluşturmak için listeden 'Yeni Kayıt'ı seç ya da\nüzerine yazmak için önceden kaydedilmiş bir oyunu seç.
+GameUI_Quit	Oyundan çık
+GameUI_SteamPassword	Steam Şifresi
+GameUI_CreateServer	Sunucu Kur
+GameUI_Start	Başlat
+GameUI_Console	Konsol
+GameUI_Submit	Gönder
+GameUI_Options	Ayarlar
+GameUI_Keyboard	Klavye
+GameUI_Mouse	Fare
+GameUI_Audio	Ses
+GameUI_Video	Görüntü
+GameUI_Voice	Sesli Konuşma
+GameUI_Advanced	Kilit
+GameUI_Server	Sunucu
+GameUI_Game	Oyun
+GameUI_SavedGame	Kayıtlı Oyun
+GameUI_ElapsedTime	Geçen Süre
+GameUI_TimeStamp	Tarih
+GameUI_KeyboardSettings	Klavye ayarları
+GameUI_KeyboardSettingsText	Tüm eylemler varsayılan tuşlarına sıfırlansın mı?
+GameUI_GameMenu_NewGame	Yeni oyun
+GameUI_GameMenu_PlayDemo	Demo oynat
+GameUI_GameMenu_LoadGame	Oyun yükle
+GameUI_GameMenu_SaveGame	Oyunu kaydet
+GameUI_GameMenu_Multiplayer	Çok oyunculu 
+GameUI_GameMenu_FindServers	Sunucu bul
+GameUI_GameMenu_Customize	Özelleştir
+GameUI_GameMenu_CreateServer	Sunucu kur
+GameUI_GameMenu_Options	Ayarlar
+GameUI_GameMenu_Quit	Çıkış
+GameUI_PasswordsDontMatch	Girdiğin şifreler eşleşmiyor!
+GameUI_MustEnterPassword	Bir şifre girmelisin
+GameUI_IncorrectPassword	Yanlış şifre
+GameUI_CantDisableContentCtrl	Kapatılamıyor, içerik kilidi ayarlanmamış
+GameUI_Loading	Yükleniyor...
+GameUI_Disconnected	Bağlantı kesildi
+GameUI_ConnectionFailed	Sunucuya bağlanılamadı.
+GameUI_DisconnectedFrom	Sunucuyla bağlantın kesildi.
+GameUI_DisconnectedFromServerExtended	Sunucuyla bağlantın kesildi.\nSebep: %s1
+GameUI_EstablishingConnection	Sunucuyla ağ bağlantısı kuruluyor...
+GameUI_ParseServerInfo	Sunucu bilgileri işleniyor...
+GameUI_CheckCRCs	Oyun kaynakları doğrulanıyor...
+GameUI_PrecacheResources	Oyun kaynakları yükleniyor...
+GameUI_ParseBaseline	Oyun bilgileri işleniyor...
+GameUI_StartingServer	Yerel oyun sunucusu başlatılıyor...
+GameUI_DisplayMode	Görüntü Modu
+GameUI_AspectNormal	Normal
+GameUI_AspectWide	Geniş ekran
+GameUI_CDKey	CD Anahtarı
+GameUI_EnterCDKey	Lütfen CD kutusunun üzerinde yazan\nCD anahtarını gir.
+GameUI_LoadingDialog_ContentHosting	İçerik barındırma sağlayıcısı:
+GameUI_ColorSliders	Renkler
+GameUI_ColorPrimary	Ana
+GameUI_ColorSecondary	İkincil
+GameUI_ColorQuality	Renk Kalitesi
+GameUI_CDKey_Invalid_Text	Girdiğin CD anahtarı geçersiz.
+GameUI_CDKey_Invalid_Title	Yanlış CD Anahtarı
+GameUI_CDKey_TooManyTries	Çok fazla yanlış CD anahtarı girildi. Çıkılıyor...
+GameUI_GameMenu_ResumeGame	Oyuna dön
+GameUI_GameMenu_Disconnect	Bağlantıyı kes
+GameUI_GameMenu_LeaveGame	Oyundan ayrıl
+GameUI_GameMenu_ChangeGame	Oyun değiştir
+GameUI_GameMenu_PlayerList	Oyuncu listesi
+GameUI_OutOfDate_Title	Oyun güncel değil
+GameUI_OutOfDate_URL	http://www.steampowered.com/autoupdate
+GameUI_OutOfDate_Msg	Oyunun güncel değil.\nSon güncellemeleri indirmek üzere Valve'ın web sayfasına gitmek için Tamam'a bas.
+GameUI_QuitConfirmationTitle	Oyundan çık
+GameUI_QuitConfirmationText	Oyundan çıkmak istediğine emin misin?
+GameUI_ChangeGame	Oyun değiştir
+GameUI_NoOtherGamesAvailable	Oynanabilecek başka oyun yok.
+GameUI_ForceGameRestart	Oyun değiştirmek motorun yeniden başlamasına neden olur.
+GameUI_Miles_Voice	* Miles Sound System kullanır.\nCopyright © 1991-2001 by RAD Game Tools, Inc.
+GameUI_Miles_Audio	* MPEG Layer-3 oynatma, RAD Game Tools, Inc.'in Miles Sound System'i\nile sağlanmaktadır. MPEG Layer-3 ses sıkıştırma teknolojisi\nFraunhofer IIS ve THOMSON multimedia lisansıyla kullanılmaktadır.
+GameUI_MuteIngameVoice	Oyun içi sesli konuşmayı sustur
+GameUI_UnmuteIngameVoice	Oyun içi sesli konuşmayı aç
+GameUI_AddToFriendsList	Arkadaş listesine ekle
+GameUI_PlayerListDialogTitle	Mevcut oyuncular - %s1
+GameUI_FriendsName	Arkadaş adı
+GameUI_Properties	Özellikler
+GameUI_AddFriendTitle	Arkadaşlar - Arkadaş Ekle
+GameUI_FriendAddedToList	%s1 arkadaş listene eklendi
+GameUI_AddFriendFailed	%s1 listene eklenemedi.\nYa bir bağlantı hatası oluştu ya da Friends'i çalıştırmıyor.
+GameUI_NoOtherPlayersInGame	Oyunda başka oyuncu yok.
+GameUI_QuickSave	[hızlı]
+GameUI_AutoSave	[otomatik]
+GameUI_Type	Tür
+GameUI_ServerName	Sunucu adı
+GameUI_MaxPlayers	Maks. Oyuncu:
+GameUI_Password	Şifre
+GameUI_DARK	Koyu
+GameUI_LIGHT	Açık
+GameUI_VerifyingResources	Kaynaklar doğrulanıyor...
+GameUI_VerifyingAndDownloading	Kaynaklar doğrulanıyor ve indiriliyor...
+GameUI_UpdatingSteamResources	Steam kaynakları güncelleniyor
+GameUI_DownloadFailed	%s1 indirilemedi
+GameUI_DownloadFailedZeroLen	%s1 indirilemedi:\nDosya boş
+GameUI_DownloadFailedConClosed	%s1 indirilemedi:\nBağlantı uzak sunucu tarafından kapatıldı
+GameUI_DownloadFailedBadURL	%s1 indirilemedi:\nGeçersiz URL
+GameUI_DownloadFailedBadProtocol	%s1 indirilemedi:\nYalnızca HTTP destekleniyor
+GameUI_DownloadFailedCantBind	%s1 indirilemedi:\nSoket bağlanamıyor
+GameUI_DownloadFailedCantConnect	%s1 indirilemedi:\nSunucuya bağlanılamıyor
+GameUI_DownloadFailedNoHeaders	%s1 indirilemedi:\nSunucudan dosya bilgisi alınamıyor
+GameUI_DownloadFailedFileNotFound	%s1 indirilemedi:\nDosya mevcut değil
+GameUI_CurrentPlayers	Mevcut oyuncular
+GameUI_LoadingFilename	%s1 yükleniyor...
+GameUI_EventList	Olay Listesi
+GameUI_EditDirectorCommand	Yönetmen komutunu düzenle
+GameUI_GetTime	Zamanı al
+GameUI_GetView	Görünümü al
+GameUI_Add	Ekle
+GameUI_Remove	Kaldır
+GameUI_Modify	Değiştir
+GameUI_Goto	Git
+GameUI_Events	Olaylar
+GameUI_Save	Kaydet
+GameUI_Time	Zaman
+GameUI_CPUPlayerOptions	Bilgisayar Oyuncusu Ayarları
+GameUI_MediumBitDepth	Orta (16 bit)
+GameUI_HighBitDepth	En yüksek (32 bit)
+GameUI_PrecachingResources	Kaynaklar önbelleğe alınıyor...
+GameUI_LoadingSecurityModule	Güvenlik modülü yükleniyor...
+GameUI_SecurityModule	Güvenlik modülü
+GameUI_DownloadingSecurityModule	Güvenlik modülü indiriliyor
+GameUI_ErrorLoadingSecurityModule	Güvenlik modülü yüklenirken hata oluştu.
+GameUI_FailedDownloadSecurityModule	Güvenlik modülü indirilemedi.
+GameUI_ServerConnectionTimeout	Sunucu bağlantısı zaman aşımına uğradı.
+GameUI_ServerConnectionFailedBadPassword	Oyun sunucusu bağlantıyı reddetti.\nGirdiğin şifre yanlış.
+GameUI_SaveGame_NewSavedGame	Yeni kayıt
+GameUI_SaveGame_New	Yeni
+GameUI_SaveGame_Current	Mevcut
+GameUI_RandomMap	< Rastgele Harita >
+GameUI_RetryingConnectionToServer	Sunucuya yeniden bağlanılıyor...
+GameUI_RetryingConnectionToServer2	Sunucuya yeniden bağlanılıyor (2)...
+GameUI_RetryingConnectionToServer3	Sunucuya yeniden bağlanılıyor (3)...
+GameUI_CouldNotContactGameServer	Oyun sunucusuna ulaşılamadı
+GameUI_RefreshLogin_InfoTicketExpired	Steam biletinin süresi doldu.\nDevam etmek için lütfen şifreni tekrar gir.
+GameUI_RefreshLogin_UserName	Hesap adı
+GameUI_RefreshLogin_Password	Şifre
+GameUI_RefreshLogin_Login	Giriş yap
+GameUI_RefreshLogin_Cancel	İptal
+GameUI_RefreshLogin	Girişi Yenile
+GameUI_RefreshLogin_RememberPassword	Şifremi hatırla
+GameUI_Login_ErrorTitle	Girişi Yenile - Hata
+GameUI_ErrorLoginFailed	Giriş başarısız. Lütfen tekrar dene.
+GameUI_CrosshairDescription	Nişangâh görünümü
+GameUI_Auto	Otomatik boyut
+GameUI_Small	Küçük
+GameUI_Large	Büyük
+GameUI_Translucent	Yarı saydam
+GameUI_SetSteamCommunityName	Adını Steam ayarları penceresinden değiştir
+GameUI_HDModels	HD modelleri etkinleştir
+GameUI_OriginalModels	Orijinal modelleri etkinleştir
+GameUI_AddonsFolder	Özel eklenti içeriğine izin ver
+GameUI_VSync	Dikey senkronizasyon (V-Sync)
+GameUI_RawInputLabel	Fare verisine doğrudan eriş
+GameUI_LowLatencyLabel	Girdi ile görüntü arasındaki gecikmeyi azalt
+GameUI_RawInput	Ham fare girdisi
+GameUI_LowVideoDetail	Düşük görüntü kalitesi.\nYavaş ekran kartlarında işe yarar.
+GameUI_TextureFiltering	Doku filtrelemeyi etkinleştir
+GameUI_DetailTextures	Detay Dokuları
+GameUI_LowLatency	Düşük girdi gecikmesi
+GameUI_UseShaders	Gölgelendirici kullan
+GameUI_WidescreenFOV	Geniş ekran görüş alanına izin ver
+GameUI_MainMenu_Hint_NewGame	Yeni bir tek oyunculu oyun başlat.
+GameUI_MainMenu_Hint_Configuration	Oyun ayarlarını değiştir, kontrolleri yapılandır.
+GameUI_MainMenu_Hint_LoadGame	Önceden kaydedilmiş bir oyunu yükle.
+GameUI_MainMenu_Hint_FindServer	Çevrim içi çok oyunculu sunucuları ara.
+GameUI_MainMenu_Hint_CreateServer	Başkalarının katılabileceği çevrim içi bir sunucu kur.
+GameUI_MainMenu_Hint_ChangeGame	Oynamak için başka bir mod seç.
+GameUI_MainMenu_Hint_QuitGame	Half-Life'tan çık.

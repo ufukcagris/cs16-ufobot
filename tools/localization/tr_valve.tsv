@@ -1,0 +1,191 @@
+Valve_Listen_MapName	Harita
+Valve_Movement_Title	HAREKET
+Valve_Move_Forward	İleri git
+Valve_Move_Back	Geri git
+Valve_Turn_Left	Sola dön
+Valve_Turn_Right	Sağa dön
+Valve_Move_Left	Sola kay (strafe)
+Valve_Move_Right	Sağa kay (strafe)
+Valve_Jump	Zıpla
+Valve_Duck	Eğil
+Valve_Swim_Up	Yukarı yüz
+Valve_Swim_Down	Aşağı yüz
+Valve_Look_Up	Yukarı bak
+Valve_Look_Down	Aşağı bak
+Valve_Look_Straight_Ahead	Düz ileri bak
+Valve_Strafe_Modifier	Yana kayma tuşu
+Valve_Mouse_Look_Modifier	Fareyle bakış tuşu
+Valve_Keyboard_Look_Modifier	Klavyeyle bakış tuşu
+Valve_Use_Items	Nesne kullan (düğmeler, bilim insanları, ...)
+Valve_Communication_Title	İLETİŞİM
+Valve_Use_Voice_Communication	Sesli konuşma
+Valve_Chat_Message	Sohbet mesajı
+Valve_Team_Message	Takım mesajı
+Valve_Combat_Title	ÇATIŞMA
+Valve_Primary_Attack	Birincil saldırı
+Valve_Secondary_Attack	İkincil saldırı
+Valve_Reload_Weapon	Şarjör değiştir
+Valve_Walk	Yürü
+Valve_Flashlight	El feneri
+Valve_Spray_Logo	Sprey logo
+Valve_Weapon_Category_1	Silah kategorisi 1
+Valve_Weapon_Category_2	Silah kategorisi 2
+Valve_Weapon_Category_3	Silah kategorisi 3
+Valve_Weapon_Category_4	Silah kategorisi 4
+Valve_Weapon_Category_5	Silah kategorisi 5
+Valve_Weapon_Category_6	Silah kategorisi 6
+Valve_Weapon_Category_7	Silah kategorisi 7
+Valve_Weapon_Category_8	Silah kategorisi 8
+Valve_Weapon_Category_9	Silah kategorisi 9
+Valve_Weapon_Category_0	Silah kategorisi 0
+Valve_Previous_Weapon	Önceki silah
+Valve_Next_Weapon	Sonraki silah
+Valve_Last_Weapon_Used	Son kullanılan silah
+Valve_Miscellaneous_Title	DİĞER
+Valve_Display_Scores	Çok oyunculu skor tablosunu göster
+Valve_Take_Screen_Shot	Ekran görüntüsü al
+Valve_Quick_Save	Hızlı kayıt
+Valve_Quick_Load	Hızlı yükleme
+Valve_Pause_Game	Oyunu duraklat
+Valve_Quit_Game	Oyundan çık
+Valve_Cheer	Tezahürat
+Valve_Activate_In_Game_GUI	Oyun içi arayüzü aç
+Valve_Change_Team	Takım değiştir
+Valve_Change_Class	Sınıf değiştir
+Valve_Use_Special_Skill	Özel yetenek kullan
+Valve_Multiplayer_Decal_Limit	Çok oyunculu iz (decal) sınırı
+Valve_Valid_Teams	Geçerli takımlar (hepsi için boş bırak)
+Valve_Frag_Limit	Leş Sınırı
+Valve_Time_Limit	Süre Sınırı (dk.)
+Valve_Falling_Damage	Düşme Hasarı
+Valve_Normal	Normal
+Valve_Realistic	Gerçekçi
+Valve_Teamplay	Takım Oyunu
+Valve_Friendly_Fire	Dost Ateşi
+Valve_Weapons_Stay	Silahlar Yerinde Kalır
+Valve_Force_Respawn	Zorunlu Yeniden Doğma
+Valve_Footsteps	Ayak Sesleri
+Valve_Autocrosshair	Otomatik nişangâh
+Valve_Center_Player_Names	Oyuncu adlarını ortala
+Valve_Switch_Weapons_Immediately	Silahlara anında geç
+Valve_Automatic_Screenshots	Oyun sonunda otomatik ekran görüntüsü al
+Valve_Observer_Crosshair	İzleyici nişangâhı
+Spec_Slow_Motion	Ağır Çekim
+Spec_No_PIP	¶Resim İçinde Resim, oynarken¶birinci şahıs modunda kullanılamaz.¶
+Spec_Replay	Anlık Tekrar
+Spec_Auto	Otomatik
+Spec_Time	Zaman
+Spec_Map	Harita: %s1
+Spectators	İzleyiciler
+Spec_PlayerItem_Health	%s1 (%s2)
+Spec_PlayerItem	%s1
+Spec_PlayerItem_Team	%s1 (%s2)
+Spec_Duck	İzleyici Menüsü için EĞİL tuşuna bas
+Spec_Help_Title	İzleyici Modu
+Spec_Help_Text	¶Görünüm türünü değiştirmek için şu tuşları kullan:¶¶ ATEŞ1 - Sonraki oyuncuyu takip et¶ ATEŞ2 - Önceki oyuncuyu takip et¶ ZIPLA - Görünüm modunu değiştir¶ KULLAN - Ek pencere modunu değiştir¶ ¶ EĞİL  - İzleyici menüsünü aç¶  ¶Genel Harita Modunda hareket etmek için:¶¶ SOLA KAY - sola git¶ SAĞA KAY - sağa git¶ İLERİ - yakınlaştır¶ GERİ - uzaklaştır¶ FARE - harita/hedef etrafında döndür¶
+Spec_Mode1	Kilitli Takip Kamerası
+Spec_Mode2	Serbest Takip Kamerası
+Spec_Mode3	Serbest Bakış
+Spec_Mode4	Birinci Şahıs
+Spec_Mode5	Serbest Harita Görünümü
+Spec_Mode6	Takipli Harita Görünümü
+Spec_NoTarget	Geçerli hedef yok. Takip Kamerası moduna geçilemiyor.
+OBS_NONE	Kamera Ayarları
+OBS_CHASE_LOCKED	Kilitli Takip Kamerası
+OBS_CHASE_FREE	Serbest Takip Kamerası
+OBS_ROAMING	Serbest Bakış
+OBS_IN_EYE	Birinci Şahıs
+OBS_MAP_FREE	Serbest Harita Görünümü
+OBS_MAP_CHASE	Takipli Harita Görünümü
+SPECT_OPTIONS	Ayarlar
+CAM_OPTIONS	Kamera Ayarları
+PlayerName	İsim
+PlayerScore	Skor
+PlayerDeath	Ölüm
+PlayerPing	Gecikme
+PlayerVoice	Ses
+PlayerTracker	Arkadaş
+T0A0TITLE	EĞİTİM PARKURU
+C0A0TITLE	BLACK MESA'YA VARIŞ
+C0A1TITLE	ANORMAL MADDELER
+C1A1TITLE	BEKLENMEDİK SONUÇLAR
+C1A2TITLE	OFİS KOMPLEKSİ
+C1A3TITLE	DÜŞMAN VAR
+C1A4TITLE	PATLAMA ÇUKURU
+C2A1TITLE	GÜÇ VER
+C2A2TITLE	RAYLARDA
+C2A3TITLE	YAKALANMA
+C2A4TITLE1	ATIK İŞLEME
+C2A4TITLE2	ŞÜPHELİ ETİK
+C2A5TITLE	YÜZEY GERİLİMİ
+C3A1TITLE	FREEMAN'I UNUTUN!
+C3A2TITLE	LAMBDA ÇEKİRDEĞİ
+C4A1TITLE	XEN
+C4A1ATITLE	DAVETSİZ MİSAFİR
+C4A2TITLE	GONARCH'IN İNİ
+C4A3TITLE	NIHILANTH
+C5TITLE	OYUN SONU
+Valve_Hostname	Sunucu adı
+Valve_Max_Players	Maks. oyuncu
+Valve_Server_Password	Sunucu şifresi
+Valve_Close	Kapat
+Valve_Help	Yardım
+Valve_Settings	Ayarlar
+Valve_Chat_Messages	Sohbet Mesajları
+Valve_Show_Status	Durumu Göster
+Valve_View_Cone	Görüş Konisi
+Valve_Player_Names	Oyuncu Adları
+Valve_PIP	Resim İçinde Resim
+Valve_Auto_Director	Otomatik Yönetmen
+Valve_Show_Scores	Skorları Göster
+Valve_Game_Saved	Oyun Kaydedildi
+Valve_Orange	Turuncu
+Valve_Yellow	Sarı
+Valve_Blue	Mavi
+Valve_Ltblue	Açık mavi
+Valve_Green	Yeşil
+Valve_Red	Kırmızı
+Valve_Brown	Kahverengi
+Valve_Ltgray	Açık gri
+Valve_Dkgray	Koyu gri
+Valve_Playing	Oynatılıyor
+Valve_Stopped	Durduruldu
+Valve_Paused	Duraklatıldı
+Valve_x_1_4	x1/4
+Valve_x_1_2	x1/2
+Valve_x_1	x1
+Valve_x_2	x2
+Valve_x_4	x4
+Valve_ViewDemoStatus	%s1  %s2  %s3
+vgui_HTMLBack	Geri
+vgui_HTMLForward	İleri
+vgui_HTMLReload	Yenile
+vgui_HTMLStop	Durdur
+vgui_HTMLCopyUrl	Sayfa Adresini Kopyala
+vgui_HTMLCopyLink	Bağlantı Adresini Kopyala
+Valve_LowPingPhys	Düşük ping sunucu fiziği
+Valve_Enable_SteamNetworking	Steam Ağını Etkinleştir
+OF_BOOT0TITLE	TEMEL EĞİTİM
+OF0A0	OPPOSING FORCE
+OF1A1TITLE	GELİYOR
+OF1A3TITLE	BLACK MESA'YA HOŞ GELDİN
+OF1A5TITLE	ÇEKİLİYORUZ
+OF2A1TITLE	KAYIP
+OF2A4TITLE	DOST ATEŞİ
+OF3A1TITLE	YALNIZ DEĞİLİZ
+OF3A3TITLE	EZİLME DERİNLİĞİ
+OF4A1TITLE	VEKALETEN GERÇEKLİK
+OF4A4TITLE	ÇUKUR SOLUCANININ YUVASI
+OF5A1TITLE	FOXTROT UNIFORM
+OF6A1TITLE	PAKET
+OF6A4TITLE	DÜNYALARIN ÇARPIŞMASI
+OF7A0TITLE	SONUÇ
+BA_TRAMTITLE	YAŞAM ALANLARINDAN ÇIKIŞ
+BA_SECURITYTITLE	GÜVENSİZLİK
+BA_CANALSTITLE	GÖREV ÇAĞIRIYOR
+BA_YARDTITLE	ESİR KARGO
+BA_XENTITLE	ODAK NOKTASI
+BA_POWERTITLE	GÜÇ MÜCADELESİ
+BA_TELEPORTTITLE	İNANÇ SIÇRAYIŞI
+BA_HAZARD	EĞİTİM PARKURU
+BA_OUTRO	KURTULUŞ
