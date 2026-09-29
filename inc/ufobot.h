@@ -311,6 +311,7 @@ private:
    int m_pathRequestedGoal { kInvalidNodeIndex }; // main thread: dst the caller asked for the adopted m_pathWalk (worker may substitute it)
    float m_lastChatTime {}; // time bot last chatted
    float m_chatSendTime {}; // alive chat reply is sent after typing delay
+   float m_voiceSendTime {}; // voice lines wait a human reaction time after the event
    float m_teamDropTime {}; // time to drop a weapon for poor teammate
    int32_t m_buyMode {}; // own buy decision this round (team decision with personality variation)
    bool m_teamDropDone {}; // already dropped a weapon for a teammate this round

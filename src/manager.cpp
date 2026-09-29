@@ -1850,6 +1850,7 @@ void Bot::newRound () {
    m_spawnTime = game.time ();
    m_lastChatTime = game.time ();
    m_chatSendTime = 0.0f;
+   m_voiceSendTime = 0.0f;
 
    m_buyMode = BuyMode::Full;
    m_teamDropDone = false;

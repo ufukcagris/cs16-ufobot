@@ -42,6 +42,8 @@ ConVar cv_pickup_ammo_and_kits ("pickup_ammo_and_kits", "0", "Allows bots to pic
 ConVar cv_pickup_best ("pickup_best", "1", "Allows or disallows bots to pick up the best weapons.");
 ConVar cv_ignore_objectives ("ignore_objectives", "0", "Allows or disallows bots to do map objectives, i.e. plant/defuse bombs, and save hostages.");
 
+ConVar cv_voice_delay ("voice_delay", "1.0", "Average delay in seconds between an event and the bot's voice line about it (like a player's reaction).", true, 0.0f, 3.0f);
+
 // game console variables
 ConVar mp_c4timer ("mp_c4timer", nullptr, Var::GameRef);
 ConVar mp_buytime ("mp_buytime", nullptr, Var::GameRef, true, "1");
@@ -62,6 +64,11 @@ void Bot::pushMsgQueue (int message, int radio) {
    // same radio/chatter message queued right before, don't say it twice
    if (message == BotMsg::Radio && !m_msgQueue.empty () && m_msgQueue.last ().first == message && m_msgQueue.last ().second == radio) {
       return;
+   }
+
+   // react like a player: the line comes a moment after the event, not on the same frame
+   if ((message == BotMsg::Radio || message == BotMsg::Callout) && m_voiceSendTime < game.time ()) {
+      m_voiceSendTime = game.time () + rg (cv_voice_delay.as <float> () * 0.7f, cv_voice_delay.as <float> () * 1.3f);
    }
    m_msgQueue.emplaceLast (message, radio);
 }
@@ -1265,6 +1272,14 @@ void Bot::checkMsgQueue () {
    // round over or nobody left to fight: drop enemy info that was queued or would follow, keep the celebrations
    if ((state == BotMsg::Radio && !isVoiceSensible (entry.second))
       || (state == BotMsg::Callout && !isCalloutSensible (entry.second))) {
+      return;
+   }
+
+   // reaction delay (pain is instant)
+   if ((state == BotMsg::Radio || state == BotMsg::Callout)
+      && !(state == BotMsg::Radio && entry.second == Chatter::DiePain)
+      && m_voiceSendTime > game.time ()) {
+      m_msgQueue.emplaceLast (state, entry.second);
       return;
    }
    float delayResponseTime = 0.0f;
