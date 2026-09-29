@@ -871,27 +871,35 @@ void BotManager::setLastWinner (int winner) {
       int said = 0;
 
       for (const auto &bot : m_bots) {
-         if (said < 2 && rg.chance (9)) {
+         if (said < 3 && rg.chance (25)) {
             bot->pushChatMessage (Chat::RoundEnd, false, rg (1.0f, 4.0f));
             ++said;
          }
       }
    }
 
-   if (cv_radio_mode.as <int> () != 2) {
+   if (cv_radio_mode.as <int> () != 2 || !firstMessage || !game.is (GameFlags::HasBotVoice)) {
       return;
    }
-   auto notify = findAliveBot ();
 
-   if (notify) {
-      if (notify->m_team == winner) {
-         if (gameState.getRoundMidTime () > game.time ()) {
-            notify->pushChatterMessage (Chatter::QuickWonRound);
-         }
-         else {
-            notify->pushChatterMessage (Chatter::WonTheRound);
-         }
+   // one or two alive winners celebrate; skips the chatter gaps, the radio queue spaces them out
+   Array <Bot *> winners {};
+
+   for (const auto &bot : m_bots) {
+      if (bot->m_isAlive && bot->m_team == winner && !bot->m_isCreature) {
+         winners.push (bot.get ());
       }
+   }
+   const auto quick = gameState.getRoundMidTime () > game.time ();
+
+   for (int i = 0; i < 2 && !winners.empty (); ++i) {
+      const auto pick = rg (0, static_cast <int> (winners.length ()) - 1);
+      const auto message = i == 0 && quick ? Chatter::QuickWonRound : Chatter::WonTheRound;
+
+      if (conf.hasChatterBank (message) && (i == 0 || rg.chance (60))) {
+         winners[pick]->pushMsgQueue (BotMsg::Radio, message);
+      }
+      winners.erase (static_cast <size_t> (pick), 1);
    }
 }
 
@@ -1557,7 +1565,7 @@ void BotManager::handleDeath (edict_t *killer, edict_t *victim, bool headshot) {
       victimBot->m_chatHeadshot = headshot;
 
       // sometimes react in chat to own death
-      if (game.isPlayerEntity (killer) && killerTeam != victimTeam && rg.chance (18)) {
+      if (game.isPlayerEntity (killer) && killerTeam != victimTeam && rg.chance (35)) {
          victimBot->pushChatMessage (Chat::Died, false, rg (1.5f, 3.5f));
       }
    }

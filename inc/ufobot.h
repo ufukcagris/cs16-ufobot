@@ -869,6 +869,8 @@ public:
    void sendToChat (StringRef message, bool teamOnly);
    void sendToChatLegacy (StringRef message, bool teamOnly);
    void pushChatMessage (int type, bool isTeamSay = false, float delay = 0.0f);
+   bool isVoiceSensible (int message) const;
+   bool isCalloutSensible (int32_t id) const;
    bool chatLineFits (StringRef line, String &text, bool &teamOnly);
    bool pickChatLine (int type, String &text, bool &teamOnly);
    void pushRadioMessage (int message);

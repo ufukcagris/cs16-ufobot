@@ -1141,6 +1141,78 @@ int32_t Bot::pickLocationCallout (int message) {
    return callouts.pickKind (callouts.zoneOf (pos), kind);
 }
 
+static bool enemiesAlive (int team) {
+   for (const auto &client : util.getClients ()) {
+      if ((client.flags & ClientFlags::Used) && (client.flags & ClientFlags::Alive)
+         && client.team != team && (client.team == Team::CT || client.team == Team::Terrorist)) {
+         return true;
+      }
+   }
+   return false;
+}
+
+bool Bot::isVoiceSensible (int message) const {
+   switch (message) {
+   // fine at any time, round end included
+   case Chatter::WonTheRound:
+   case Chatter::QuickWonRound:
+   case Chatter::BarelyDefused:
+   case Chatter::NiceShotCommander:
+   case Chatter::NiceShotPall:
+   case Chatter::OnARoll:
+   case Chatter::NoEnemiesLeft:
+      return true;
+
+   // no enemy to report, but the round still goes on (bomb to find/defuse, hostages...)
+   case Radio::RogerThat:
+   case Radio::Negative:
+   case Radio::FollowMe:
+   case Radio::GoGoGo:
+   case Radio::RegroupTeam:
+   case Radio::ShesGonnaBlow:
+   case Radio::EnemyDown:
+   case Chatter::EnemyDown:
+   case Chatter::DefusingBomb:
+   case Chatter::FoundC4:
+   case Chatter::FoundC4Plant:
+   case Chatter::WhereIsTheC4:
+   case Chatter::GottaFindC4:
+   case Chatter::BombsiteSecured:
+   case Chatter::PlantingBomb:
+   case Chatter::GoingToPlantBomb:
+   case Chatter::RescuingHostages:
+   case Chatter::UsingHostages:
+   case Chatter::OnMyWay:
+   case Chatter::LeadOnSir:
+   case Chatter::YouHeardTheMan:
+   case Chatter::DiePain:
+   case Chatter::Blind:
+   case Chatter::FriendlyFire:
+   case Chatter::TeamAttack:
+   case Chatter::TeamKill:
+      return !gameState.isRoundOver ();
+
+   // everything else is about enemies or positions
+   default:
+      return !gameState.isRoundOver () && enemiesAlive (m_team);
+   }
+}
+
+bool Bot::isCalloutSensible (int32_t id) const {
+   if (gameState.isRoundOver () || !callouts.valid (id)) {
+      return false;
+   }
+   switch (callouts.sound (id).kind) {
+   case CalloutKind::Plant:
+   case CalloutKind::Planted:
+   case CalloutKind::BombDrop:
+      return true;
+
+   default:
+      return enemiesAlive (m_team);
+   }
+}
+
 void Bot::pushChatterMessage (int message) {
    // this function inserts the voice message into the message queue (mostly same as above)
 
@@ -1187,6 +1259,12 @@ void Bot::checkMsgQueue () {
 
    // nothing to do?
    if (state == BotMsg::None || (state == BotMsg::Radio && (m_isCreature || game.is (GameFlags::FreeForAll)))) {
+      return;
+   }
+
+   // round over or nobody left to fight: drop enemy info that was queued or would follow, keep the celebrations
+   if ((state == BotMsg::Radio && !isVoiceSensible (entry.second))
+      || (state == BotMsg::Callout && !isCalloutSensible (entry.second))) {
       return;
    }
    float delayResponseTime = 0.0f;
@@ -2148,7 +2226,7 @@ void Bot::setConditions () {
          }
          m_radioPercent = cr::max (m_radioPercent - rg (1, 5), 15);
 
-         if (rg.chance (10)) {
+         if (rg.chance (25)) {
             pushChatMessage (Chat::Kill);
          }
 

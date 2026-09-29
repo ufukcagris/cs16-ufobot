@@ -669,7 +669,7 @@ void Bot::checkForChat () {
    // bot chatting turned on?
    if (rg.chance (cv_chat_percent.as <int> ())
       && m_lastChatTime + rg (6.0f, 10.0f) < game.time ()
-      && bots.getLastChatTimestamp () + rg (8.0f, 15.0f) < game.time ()
+      && bots.getLastChatTimestamp () + rg (4.0f, 8.0f) < game.time ()
       && !isReplyingToChat ()) {
 
       String phrase {};
