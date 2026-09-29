@@ -277,6 +277,23 @@ index e8b3c27..537cce6 100644
  	if (m_impatientTimer.IsElapsed() && !TheCSBots()->IsRoundOver())
  	{
  		m_impatientTimer.Start(RANDOM_FLOAT(20.0, 30.0));
+diff --git a/regamedll/dlls/observer.cpp b/regamedll/dlls/observer.cpp
+index 3ccefc4..02bf216 100644
+--- a/regamedll/dlls/observer.cpp
++++ b/regamedll/dlls/observer.cpp
+@@ -521,6 +521,12 @@ void EXT_FUNC CBasePlayer::__API_HOOK(Observer_SetMode)(int iMode)
+ 	if (m_hObserverTarget)
+ 	{
+ 		UTIL_SetOrigin(pev, m_hObserverTarget->pev->origin);
++
++		// the death cam hands the killer over without a SpecHealth2, so the spectator HUD showed 0 health
++		MESSAGE_BEGIN(MSG_ONE, gmsgSpecHealth2, nullptr, pev);
++			WRITE_BYTE(int(Q_max(m_hObserverTarget->pev->health, 0.0f)));
++			WRITE_BYTE(ENTINDEX(m_hObserverTarget->edict()));
++		MESSAGE_END();
+ 	}
+ 
+ #ifndef REGAMEDLL_FIXES
 diff --git a/regamedll/game_shared/bot/simple_state_machine.h b/regamedll/game_shared/bot/simple_state_machine.h
 index 866a78f..30df9a9 100644
 --- a/regamedll/game_shared/bot/simple_state_machine.h

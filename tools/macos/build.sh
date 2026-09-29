@@ -93,9 +93,11 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 rsync -a "$G/" "$APP/Contents/Resources/game/" \
    --exclude='/_*' --exclude='/CS16.command' --exclude='/cstrike_downloads' --exclude='.DS_Store' \
    --exclude='*.orig' --exclude='*.bak' --exclude='*.tmp' --exclude='engine.log' \
-   --exclude='config.cfg' --exclude='opengl.cfg' --exclude='console_history.txt' --exclude='history_servers.lst' \
+   --exclude='/valve/config.cfg' --exclude='console_history.txt' --exclude='history_servers.lst' \
    --exclude='voice_ban.dt' --exclude='.xash_id' --exclude='.fontcache' --exclude='/cstrike/save' \
    --exclude='/cstrike/logs' --exclude='/cstrike/addons/ufobot/data/logs'
+# first-run settings come from the dev install (HUD scale, brightness, binds), minus the player's nick
+sed -i '' -e '/^name /d' -e 's/"yb menu"/"ufo menu"/' "$APP/Contents/Resources/game/cstrike/config.cfg"
 # fullscreen at whatever resolution the Mac has
 printf 'fullscreen "1"\nr_refdll "gl"\nvid_maximized "0"\n' > "$APP/Contents/Resources/game/cstrike/video.cfg"
 echo "$VERSION" > "$APP/Contents/Resources/game/.version"
