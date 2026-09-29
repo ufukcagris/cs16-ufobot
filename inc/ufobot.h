@@ -439,6 +439,13 @@ private:
    Array <edict_t *> m_ignoredBreakable {}; // list of ignored breakables
    Array <edict_t *> m_ignoredItems {}; // list of  pointers to entity to ignore for pickup
    Array <edict_t *> m_hostages {}; // pointer to used hostage entities
+   struct HostageEscort {
+      Vector pos {}; // where it was when it last moved
+      float stillSince {}; // since when it hasn't moved
+      int regroups {}; // times the bot went back for it
+   };
+   Array <HostageEscort> m_hostageMoved {}; // per m_hostages entry
+   bool m_escortWaiting {}; // stopped to let lagging hostages catch up
 
    UniquePtr <class PlayerHitboxEnumerator> m_hitboxEnumerator {};
 
@@ -626,6 +633,8 @@ private:
 
    void completeTask ();
    void executeTasks ();
+   void updateEscort ();
+   void forgetHostageGoal ();
    void trackEnemies ();
    void logicDuringFreezetime ();
    void translateInput ();

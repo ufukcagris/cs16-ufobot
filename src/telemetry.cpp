@@ -317,6 +317,18 @@ void Telemetry::think (Bot *bot) {
       append (m_line, n, cap, ",\"lastEnemyOrigin\":[%.1f,%.1f,%.1f]", e.x, e.y, e.z);
    }
 
+   // hostages the bot believes are following it: distance to each
+   if (!bot->m_hostages.empty ()) {
+      append (m_line, n, cap, ",\"hostages\":[");
+
+      for (size_t i = 0; i < bot->m_hostages.length (); ++i) {
+         const auto h = bot->m_hostages[i];
+         append (m_line, n, cap, "%s[%.0f,%.0f]", i ? "," : "", game.isNullEntity (h) ? -1.0f : (h->v.health > 0 ? h->v.origin.distance (o) : -2.0f),
+            game.isNullEntity (h) ? 0.0f : h->v.velocity.length2d ());
+      }
+      append (m_line, n, cap, "]");
+   }
+
    append (m_line, n, cap, ",\"stuck\":%s,\"navHold\":%s,\"ladder\":%s,\"duck\":%s,\"jump\":%s,\"moveSpd\":%.0f,\"strafeSpd\":%.0f,\"ground\":%s,\"water\":%d,\"personality\":%d,\"difficulty\":%d,\"weapon\":%d}\n",
       boolStr (bot->m_isStuck), boolStr (bot->m_navHold), boolStr (bot->isOnLadder ()), boolStr (pev->button & IN_DUCK), boolStr (pev->button & IN_JUMP),
       bot->m_moveSpeed, bot->m_strafeSpeed, boolStr (bot->isOnFloor ()), pev->waterlevel, static_cast <int> (bot->m_personality), bot->m_difficulty, bot->m_currentWeapon);

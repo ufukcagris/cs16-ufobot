@@ -1731,6 +1731,8 @@ void Bot::newRound () {
    m_followWaitTime = 0.0f;
 
    m_hostages.clear ();
+   m_hostageMoved.clear ();
+   m_escortWaiting = false;
 
    if (cv_use_hitbox_enemy_targeting) {
       if (m_hitboxEnumerator) {

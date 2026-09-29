@@ -58,48 +58,8 @@ int Bot::findBestGoal () {
       return findGoalPost (GoalTactic::Goal, defensiveNodes, offensiveNodes);
    }
    else if (m_team == Team::CT && m_hasHostage) {
-      bool hasMoreHostagesAround = false;
-
-      // try to search nearby-unused hostage, and if so, go to next goal
-      if (gameState.hasInterestingEntities ()) {
-         const auto &interesting = gameState.getInterestingEntities ();
-
-         // search world for hostages
-         for (const auto &ent : interesting) {
-            if (!game.isHostageEntity (ent)) {
-               continue;
-            }
-            bool hostageInUse = false;
-
-            // do not stole from bots (ignore humans, fuck them)
-            for (const auto &other : bots) {
-               if (!other->m_isAlive) {
-                  continue;
-               }
-
-               for (const auto &hostage : other->m_hostages) {
-                  if (hostage == ent) {
-                     hostageInUse = true;
-                     break;
-                  }
-               }
-            }
-
-            // in-use, skip
-            if (hostageInUse) {
-               continue;
-            }
-            const auto &origin = game.getEntityOrigin (ent);
-
-            // too far, go to rescue point
-            if (origin.distanceSq2d (pev->origin) > cr::sqrf (1024.0f)) {
-               continue;
-            }
-            hasMoreHostagesAround = true;
-            break;
-         }
-      }
-      return findGoalPost (hasMoreHostagesAround ? GoalTactic::Goal : GoalTactic::RescueHostage, defensiveNodes, offensiveNodes);
+      // lead them out by the shortest safe way; hostages seen on the way are still picked up (pickup logic)
+      return findGoalPost (GoalTactic::RescueHostage, defensiveNodes, offensiveNodes);
    }
    constexpr float kBehaviorBase = 30.0f;
    const auto difficulty = static_cast <float> (m_difficulty);

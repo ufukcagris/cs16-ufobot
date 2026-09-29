@@ -3773,6 +3773,7 @@ void Bot::logic () {
    m_isUsingGrenade = false;
 
    executeTasks (); // execute current task
+   updateEscort (); // wait for hostages that fall behind
 
    // navigation asked to wait (ladder queue, door), tasks may have set their own speeds after it
    if (m_navHold) {
@@ -4023,6 +4024,110 @@ void Bot::showDebugOverlay () {
    }
 }
 
+void Bot::forgetHostageGoal () {
+   // the goal picked before the hostage situation changed is stale: choose again (rescue zone, or the next hostage)
+   for (auto &task : m_tasks) {
+      if (task.id == Task::Normal) {
+         task.data = kInvalidNodeIndex;
+      }
+   }
+   m_chosenGoalIndex = kInvalidNodeIndex;
+   clearSearchNodes ();
+}
+
+void Bot::updateEscort () {
+   // leads the used hostages to the rescue zone: waits for the ones that fall behind, goes back for the ones that got stuck
+
+   if (m_team != Team::CT || m_hostages.empty () || !game.mapIs (MapFlags::HostageRescue)) {
+      m_hostageMoved.clear ();
+      m_escortWaiting = false;
+      return;
+   }
+   const auto now = game.time ();
+   float farthest = 0.0f;
+
+   m_hostageMoved.resize (m_hostages.length ());
+
+   auto drop = [&] (size_t i) {
+      m_hostages.erase (i, 1);
+      m_hostageMoved.erase (i, 1);
+   };
+
+   for (size_t i = 0; i < m_hostages.length ();) {
+      auto hostage = m_hostages[i];
+      auto &escort = m_hostageMoved[i];
+
+      // rescued (hidden) or dead: nothing to lead anymore
+      if (game.isNullEntity (hostage) || hostage->v.health <= 0.0f || (hostage->v.effects & EF_NODRAW) || hostage->v.deadflag != DEAD_NO) {
+         drop (i);
+
+         if (m_hostages.empty ()) {
+            forgetHostageGoal ();
+         }
+         continue;
+      }
+      const auto &origin = hostage->v.origin;
+      const float distance = origin.distance (pev->origin);
+
+      if (cr::fzero (escort.stillSince) || escort.pos.distanceSq (origin) > cr::sqrf (24.0f)) {
+         escort.pos = origin;
+         escort.stillSince = now;
+      }
+
+      if (distance < 150.0f) {
+         escort.regroups = 0;
+      }
+
+      // way out of reach (improved hostages give up past 1000), or went back twice for nothing: it stopped following,
+      // let it be picked up (used) again. a following hostage must not be used again, that would stop it
+      if (distance > 950.0f || (distance > 300.0f && escort.stillSince + 3.0f < now && escort.regroups >= 2)) {
+         if (telemetry.on ()) {
+            telemetry.event (ent (), "hostage_lost", "\"h\":%d,\"dist\":%.0f", game.indexOfEntity (hostage), distance);
+         }
+         drop (i);
+         forgetHostageGoal ();
+         continue;
+      }
+
+      // stuck behind (door closed after us, a step it can't take): go back to it, it follows again from there
+      if (distance > 300.0f && escort.stillSince + 3.0f < now && !(m_states & Sense::SeeingEnemy)) {
+         const int hostageNode = graph.getNearest (origin);
+
+         if (graph.exists (hostageNode) && getCurrentTaskId () != Task::MoveToPosition) {
+            ++escort.regroups;
+            escort.stillSince = now;
+
+            if (telemetry.on ()) {
+               telemetry.event (ent (), "hostage_regroup", "\"h\":%d,\"dist\":%.0f,\"n\":%d", game.indexOfEntity (hostage), distance, escort.regroups);
+            }
+            clearTask (Task::MoveToPosition);
+            startTask (Task::MoveToPosition, TaskPri::MoveToPosition, hostageNode, 0.0f, true);
+         }
+      }
+      farthest = cr::max (farthest, distance);
+      ++i;
+   }
+
+   // pace like a player leading hostages (they are slower and stop ~150 away, queueing behind each other):
+   // full speed while they're close, walk when they start to fall behind, stop and wait when they're far
+   if (farthest > 250.0f) {
+      m_escortWaiting = true;
+   }
+   else if (farthest < 180.0f) {
+      m_escortWaiting = false;
+   }
+
+   if (m_hasHostage && !(m_states & Sense::SeeingEnemy) && game.isNullEntity (m_enemy) && getCurrentTaskId () == Task::Normal) {
+      if (m_escortWaiting) {
+         m_moveSpeed = 0.0f;
+         m_strafeSpeed = 0.0f;
+      }
+      else if (farthest > 170.0f) {
+         m_moveSpeed = cr::min (m_moveSpeed, 130.0f);
+      }
+   }
+}
+
 bool Bot::hasHostage () {
    if (cv_ignore_objectives || !game.mapIs (MapFlags::HostageRescue)) {
       return false;
@@ -4031,8 +4136,8 @@ bool Bot::hasHostage () {
    for (auto &hostage : m_hostages) {
       if (!game.isNullEntity (hostage)) {
 
-         // don't care about dead hostages
-         if (hostage->v.health > 0.0f || pev->origin.distanceSq (hostage->v.origin) < cr::sqrf (600.0f)) {
+         // don't care about dead or rescued hostages
+         if ((hostage->v.health > 0.0f && !(hostage->v.effects & EF_NODRAW)) || pev->origin.distanceSq (hostage->v.origin) < cr::sqrf (600.0f)) {
             return true;
          }
          else {

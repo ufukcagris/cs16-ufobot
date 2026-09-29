@@ -263,6 +263,11 @@ void Bot::normal_ () {
 
       auto pathSearchType = m_pathType;
 
+      // leading hostages: short, but around the dangerous spots
+      if (m_hasHostage) {
+         pathSearchType = FindPath::Optimal;
+      }
+
       // override with fast path
       if (game.mapIs (MapFlags::Demolition) && gameState.isBombPlanted ()) {
          pathSearchType = rg.chance (80) ? FindPath::Fast : FindPath::Optimal;
@@ -1652,8 +1657,8 @@ void Bot::pickupItem_ () {
       if (itemDistanceSq < cr::sqrf (50.0f)) {
          const float angleToEntity = isInFOV (dest - getEyesPos ());
 
-         // bot faces hostage?
-         if (angleToEntity <= 10.0f) {
+         // bot (roughly) faces hostage? a hostage right at the feet may never get within a tight cone
+         if (angleToEntity <= 35.0f) {
             // use game dll function to make sure the hostage is correctly 'used'
             MDLL_Use (m_pickupItem, ent ());
 
@@ -1661,6 +1666,11 @@ void Bot::pickupItem_ () {
                pushChatterMessage (Chatter::UsingHostages);
             }
             m_hostages.push (m_pickupItem);
+            forgetHostageGoal (); // head for the rescue zone (or the next hostage), not the old goal
+
+            if (telemetry.on ()) {
+               telemetry.event (ent (), "hostage_use", "\"h\":%d,\"count\":%d", game.indexOfEntity (m_pickupItem), static_cast <int> (m_hostages.length ()));
+            }
             m_pickupItem = nullptr;
 
             completeTask ();

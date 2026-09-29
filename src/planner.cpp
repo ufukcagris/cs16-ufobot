@@ -7,6 +7,13 @@
 
 #include <ufobot.h>
 
+// improved (CZ) hostages climb ladders and crouch through vents, classic ones can't
+ConVar hostage_ai_enable ("hostage_ai_enable", nullptr, Var::GameRef);
+
+static float hostageDetour () {
+   return hostage_ai_enable.as <float> () > 0.0f ? 2.0f : 500.0f;
+}
+
 ConVar cv_path_heuristic_mode ("path_heuristic_mode", "0", "Selects the heuristic function mode. For debug purposes only.", true, 0.0f, 4.0f);
 ConVar cv_path_floyd_memory_limit ("path_floyd_memory_limit", "6", "Limits the maximum Floyd-Warshall memory (megabytes). Uses Dijkstra if memory is exceeded.", true, 0.0, 32.0f);
 ConVar cv_path_dijkstra_simple_distance ("path_dijkstra_simple_distance", "1", "Uses simple distance path calculation instead of running a full Dijkstra path cycle. Used only when Floyd matrices are unavailable due to memory limits.");
@@ -39,7 +46,7 @@ float PlannerHeuristic::gfunctionKillsDistCTWithHostage (int team, int currentIn
       return kInfiniteHeuristic;
    }
    else if (current.flags & (NodeFlag::Crouch | NodeFlag::Ladder)) {
-      return gfunctionKillsDist (team, currentIndex, parentIndex) * 500.0f;
+      return gfunctionKillsDist (team, currentIndex, parentIndex) * hostageDetour ();
    }
    return gfunctionKillsDist (team, currentIndex, parentIndex);
 }
@@ -72,7 +79,7 @@ auto PlannerHeuristic::gfunctionKillsCTWithHostage (int team, int currentIndex, 
       return kInfiniteHeuristic;
    }
    else if (current.flags & (NodeFlag::Crouch | NodeFlag::Ladder)) {
-      return gfunctionKills (team, currentIndex, parentIndex) * 500.0f;
+      return gfunctionKills (team, currentIndex, parentIndex) * hostageDetour ();
    }
    return gfunctionKills (team, currentIndex, parentIndex);
 }
@@ -106,7 +113,7 @@ float PlannerHeuristic::gfunctionPathDistWithHostage (int, int currentIndex, int
       return kInfiniteHeuristic;
    }
    else if (current.flags & (NodeFlag::Crouch | NodeFlag::Ladder)) {
-      return gfunctionPathDist (Team::Unassigned, currentIndex, parentIndex) * 500.0f;
+      return gfunctionPathDist (Team::Unassigned, currentIndex, parentIndex) * hostageDetour ();
    }
    return gfunctionPathDist (Team::Unassigned, currentIndex, parentIndex);
 }
