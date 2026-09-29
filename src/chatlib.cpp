@@ -11,54 +11,70 @@ ConVar cv_chat ("chat", "1", "Enables or disables bot chat functionality.");
 ConVar cv_chat_alive_reply_percent ("chat_alive_reply_percent", "20", "Chance that an alive bot replies to a human chat message (a third of it while fighting, never while an enemy is visible).", true, 0.0f, 100.0f);
 ConVar cv_chat_percent ("chat_percent", "30", "Bot's chance to send random dead chat when killed.", true, 0.0f, 100.0f);
 
-BotChatManager::BotChatManager () {
-   m_clanTags = {
-      { "[[", "]]" }, { "-=", "=-" }, { "-[", "]-" }, { "-]", "[-" },
-      { "-}", "{-" }, { "-{", "}-" }, { "<[", "]>" }, { "<]", "[>" },
-      { "[-", "-]" }, { "]-", "-[" }, { "{-", "-}" }, { "}-", "-{" },
+BotChatManager::BotChatManager () = default;
 
-      { "[", "]" }, { "{", "}" }, { "<", "[" }, { ">", "<" }, { ")", "(" },
-      { "-", "-" }, { "|", "|" }, { "=", "=" }, { "+", "+" }, { "(", ")" },
-   };
-}
+// how a player writes someone else's nick in chat: "_-_aZrail_-_" -> "azrail", "[KFE]Tetikci" -> "tetikci",
+// "xXKurtXx" -> "kurt". never returns an empty name when there was something readable.
+String BotChatManager::shortNick (StringRef name) {
+   String s {};
 
-void BotChatManager::stripTags (String &line) {
-   if (line.empty ()) {
-      return;
-   }
+   // drop color codes (^1) and bracketed clan tags, when something is left outside of the tag
+   for (size_t i = 0; i < name.length (); ++i) {
+      const char c = name[i];
 
-   for (const auto &tag : m_clanTags) {
-      const size_t start = line.find (tag.first, 0);
+      if (c == '^' && i + 1 < name.length () && isdigit (static_cast <uint8_t> (name[i + 1]))) {
+         ++i;
+         continue;
+      }
+      const char *open = "[({<", *close = "])}>";
+      const char *o = strchr (open, c);
 
-      if (start != String::InvalidIndex) {
-         const size_t end = line.find (tag.second, start);
-         const size_t diff = end - start;
+      if (c && o) {
+         const auto end = name.find (close[o - open], i + 1);
 
-         if (end != String::InvalidIndex && end > start && diff < 32 && diff > 1) {
-            line.erase (start, diff + tag.second.length ());
+         if (end != StringRef::InvalidIndex && (i > 0 || end + 1 < name.length ())) {
+            i = end;
+            s.append (' ');
             continue;
          }
       }
+      s.append (c);
    }
+
+   // decoration (_ - = . | * ~ ...) splits words, only letters, digits and utf-8 stay
+   String words {};
+
+   for (auto ch : s) {
+      const auto c = static_cast <uint8_t> (ch);
+      const bool keep = c >= 0x80 || isalnum (c);
+
+      if (keep) {
+         words.append (static_cast <char> (c < 0x80 ? tolower (c) : c));
+      }
+      else if (!words.empty () && words[words.length () - 1] != ' ') {
+         words.append (' ');
+      }
+   }
+   words.trim ();
+
+   // xX...Xx gamer wrapping
+   if (words.length () > 4 && words.startsWith ("xx")) {
+      words = words.substr (2);
+   }
+   if (words.length () > 4 && words.endsWith ("xx")) {
+      words = words.substr (0, words.length () - 2);
+   }
+   words.trim ();
+
+   if (words.empty ()) {
+      words = name;
+      words.trim ();
+   }
+   return words;
 }
 
 void BotChatManager::humanizePlayerName (String &playerName) {
-   if (playerName.empty ()) {
-      return;
-   }
-
-   // drop tag marks, 80 percent of time
-   if (rg.chance (80)) {
-      stripTags (playerName);
-   }
-   else {
-      playerName.trim ();
-   }
-
-   // sometimes switch name to lower characters, only valid for the english languge
-   if (rg.chance (8) && cv_language.as <StringRef> () == "en") {
-      playerName.lowercase ();
-   }
+   playerName = shortNick (playerName);
 }
 
 void BotChatManager::addChatErrors (String &line) {
@@ -599,6 +615,14 @@ void Bot::prepareChatMessage (StringRef message) {
       };
       ++replaceCounter;
       ++pos; // continue after current position, so unknown '%' doesn't stall the loop
+   }
+
+   // a placeholder left unfilled (nobody to name) would show up as "f bana ..." after the server drops the '%'
+   for (const char *ph : { "%f", "%v", "%k", "%t", "%e", "%s", "%m", "%r", "%d" }) {
+      if (m_chatBuffer.contains (ph)) {
+         m_chatBuffer.clear ();
+         return;
+      }
    }
    addChatErrors ();
 }

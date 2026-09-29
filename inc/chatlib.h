@@ -40,15 +40,14 @@ struct ChatCollection {
 // bot's chat manager
 class BotChatManager : public Singleton <BotChatManager> {
 private:
-   SmallArray <Twin <String, String>> m_clanTags {}; // strippable clan tags
 
 public:
    BotChatManager ();
    ~BotChatManager () = default;
 
 public:
-   // chat helper to strip the clantags out of the string
-   void stripTags (String &line);
+   // how players write someone's nick in chat (no clan tags / decoration, lowercase)
+   static String shortNick (StringRef name);
 
    // chat helper to make player name more human-like
    void humanizePlayerName (String &playerName);
