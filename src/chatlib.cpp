@@ -69,7 +69,7 @@ void BotChatManager::addChatErrors (String &line) {
    const auto length = static_cast <int32_t> (line.length ());
 
    if (length > 15) {
-      const auto percentile = length / 2;
+      const auto percentile = length / 6; // a typo now and then, not in every other line
 
       // only mutate ascii alphas and nums, so utf-8 text doesn't get garbled
       // "length / 2" percent of time drop a character
@@ -158,7 +158,27 @@ static bool containsWord (StringRef line, StringRef keyword) {
    return false;
 }
 
-bool BotChatManager::checkKeywords (StringRef line, String &reply) {
+// ponytail: one recent list shared by all bots, so nobody types a line another bot just typed
+static StringArray s_recentChat {};
+
+static bool chatRecentlyUsed (StringRef line) {
+   for (const auto &r : s_recentChat) {
+      if (r == line) {
+         return true;
+      }
+   }
+   return false;
+}
+
+static void markChatUsed (StringRef line) {
+   s_recentChat.push (line);
+
+   if (s_recentChat.length () > 60) {
+      s_recentChat.erase (0, 1);
+   }
+}
+
+bool BotChatManager::checkKeywords (StringRef line, String &reply, Bot *bot) {
    // this function checks is string contain keyword, and generates reply to it
 
    if (!cv_chat || line.empty ()) {
@@ -179,8 +199,23 @@ bool BotChatManager::checkKeywords (StringRef line, String &reply) {
             }
 
             if (!factory.replies.empty ()) {
-               bool replyUsed = false;
-               StringRef choosenReply = factory.replies.random ();
+               bool replyUsed = false, teamOnly = false;
+               String choosenReply {};
+
+               // pick a reply that fits the game state, a few tries
+               for (int i = 0; i < 8; ++i) {
+                  StringRef candidate = factory.replies.random ();
+
+                  if (!chatRecentlyUsed (candidate) && bot->chatLineFits (candidate, choosenReply, teamOnly)) {
+                     markChatUsed (candidate);
+                     break;
+                  }
+                  choosenReply.clear ();
+               }
+
+               if (choosenReply.empty ()) {
+                  continue;
+               }
 
                // don't say this twice
                for (auto &used : usedReplies) {
@@ -202,11 +237,174 @@ bool BotChatManager::checkKeywords (StringRef line, String &reply) {
       }
    }
    // didn't find a keyword? 70% of the time use some universal reply
-   if (rg.chance (70) && conf.hasChatBank (Chat::NoKeyword)) {
-      reply.assign (conf.pickRandomFromChatBank (Chat::NoKeyword));
+   bool teamOnly = false;
+
+   if (rg.chance (70) && bot->pickChatLine (Chat::NoKeyword, reply, teamOnly)) {
       return true;
    }
    return false;
+}
+
+// lines may start with "{cond cond ...}", every condition (or its "!" negation) must hold:
+//   ct t alive dead planted early late won lost losing winning poor rich knife kit sniper hs
+//   mates nomates last (one mate alive) enemies oneenemy map=<part of map name>
+//   team - say it to team chat only
+// lines using %t, %e, %v, %k are skipped when there is nobody to put there.
+bool Bot::chatLineFits (StringRef line, String &text, bool &teamOnly) {
+   teamOnly = false;
+
+   int mates = 0, enemies = 0;
+
+   for (const auto &client : util.getClients ()) {
+      if (!(client.flags & ClientFlags::Used) || !(client.flags & ClientFlags::Alive) || client.ent == ent ()) {
+         continue;
+      }
+      if (client.team == m_team) {
+         ++mates;
+      }
+      else if (client.team == Team::CT || client.team == Team::Terrorist) {
+         ++enemies;
+      }
+   }
+   StringRef body = line;
+
+   if (line.startsWith ("{")) {
+      const auto close = line.find ('}');
+
+      if (close == StringRef::InvalidIndex) {
+         return false;
+      }
+      body = line.substr (close + 1);
+
+      for (auto cond : String (line.substr (1, close - 1)).split (" ")) {
+         cond.trim ();
+
+         if (cond.empty ()) {
+            continue;
+         }
+         const bool negate = cond[0] == '!';
+         const String name = negate ? String (cond.substr (1)) : cond;
+         const auto now = game.time ();
+         bool value = false;
+
+         if (name == "team") {
+            teamOnly = true;
+            continue;
+         }
+         else if (name.startsWith ("map=")) {
+            value = StringRef (game.getMapName ()).contains (name.substr (4));
+         }
+         else if (name == "ct") {
+            value = m_team == Team::CT;
+         }
+         else if (name == "t") {
+            value = m_team == Team::Terrorist;
+         }
+         else if (name == "alive") {
+            value = m_isAlive;
+         }
+         else if (name == "dead") {
+            value = !m_isAlive;
+         }
+         else if (name == "planted") {
+            value = gameState.isBombPlanted ();
+         }
+         else if (name == "early") {
+            value = now < gameState.getRoundStartTime () + 25.0f;
+         }
+         else if (name == "late") {
+            value = gameState.getRoundEndTime () - now < 30.0f;
+         }
+         else if (name == "won") {
+            value = bots.getLastWinner () == m_team;
+         }
+         else if (name == "lost") {
+            value = bots.getLastWinner () != m_team;
+         }
+         else if (name == "losing") {
+            value = bots.getLossStreak (m_team) >= 2;
+         }
+         else if (name == "winning") {
+            value = bots.getLossStreak (m_team == Team::CT ? Team::Terrorist : Team::CT) >= 2;
+         }
+         else if (name == "poor") {
+            value = m_moneyAmount < 2000;
+         }
+         else if (name == "rich") {
+            value = m_moneyAmount >= 6000;
+         }
+         else if (name == "knife") {
+            value = usesKnife ();
+         }
+         else if (name == "kit") {
+            value = m_hasDefuser;
+         }
+         else if (name == "sniper") {
+            value = usesSniper ();
+         }
+         else if (name == "hs") {
+            value = m_chatHeadshot;
+         }
+         else if (name == "mates") {
+            value = mates > 0;
+         }
+         else if (name == "nomates") {
+            value = mates == 0;
+         }
+         else if (name == "last") {
+            value = mates == 1;
+         }
+         else if (name == "enemies") {
+            value = enemies > 0;
+         }
+         else if (name == "oneenemy") {
+            value = enemies == 1;
+         }
+         else {
+            return false; // unknown condition, typo in config
+         }
+
+         if (value == negate) {
+            return false;
+         }
+      }
+   }
+
+   if ((body.contains ("%t") && mates == 0)
+      || (body.contains ("%e") && enemies == 0)
+      || (body.contains ("%v") && !game.isPlayerEntity (m_lastVictim))
+      || (body.contains ("%k") && !game.isPlayerEntity (m_lastKiller))) {
+      return false;
+   }
+   text.assign (body);
+   text.trim ();
+
+   return !text.empty ();
+}
+
+bool Bot::pickChatLine (int type, String &text, bool &teamOnly) {
+   Array <int32_t> candidates {};
+   const auto &bank = conf.getChatBank (type);
+   String fit {};
+   bool team = false;
+
+   for (int32_t i = 0; i < static_cast <int32_t> (bank.length ()); ++i) {
+      if (!chatLineFits (bank[i], fit, team)) {
+         continue;
+      }
+      if (!chatRecentlyUsed (bank[i])) {
+         candidates.push (i);
+      }
+   }
+
+   if (candidates.empty ()) {
+      return false;
+   }
+   const auto &line = bank[candidates.random ()];
+   chatLineFits (line, text, teamOnly);
+
+   markChatUsed (line);
+   return true;
 }
 
 void Bot::prepareChatMessage (StringRef message) {
@@ -246,10 +444,9 @@ void Bot::prepareChatMessage (StringRef message) {
       return playerName;
    };
 
-   // find highfrag player
+   // find highfrag player, an enemy if there is one (lines talk about him as the opponent)
    auto getHighfragPlayer = [&] () -> String {
-      int highestFrags = -1;
-      int index = 0;
+      int bestEnemy = -1, bestAny = 0, enemyFrags = -1, anyFrags = -1;
 
       for (int i = 0; i < game.maxClients (); ++i) {
          const Client &client = util.getClient (i);
@@ -259,12 +456,16 @@ void Bot::prepareChatMessage (StringRef message) {
          }
          const auto frags = static_cast <int> (client.ent->v.frags);
 
-         if (frags > highestFrags) {
-            highestFrags = frags;
-            index = i;
+         if (frags > anyFrags) {
+            anyFrags = frags;
+            bestAny = i;
+         }
+         if (client.team != m_team && frags > enemyFrags) {
+            enemyFrags = frags;
+            bestEnemy = i;
          }
       }
-      return humanizedName (index);
+      return humanizedName (bestEnemy != -1 ? bestEnemy : bestAny);
    };
 
    // get roundtime
@@ -318,6 +519,7 @@ void Bot::prepareChatMessage (StringRef message) {
          }
          else if (!needsEnemy && m_team == client.team) {
             if (game.isPlayerEntity (pev->dmg_inflictor)
+               && game.isAliveEntity (pev->dmg_inflictor)
                && game.getRealPlayerTeam (pev->dmg_inflictor) == m_team) {
 
                return humanizedName (game.indexOfPlayer (pev->dmg_inflictor));
@@ -347,8 +549,18 @@ void Bot::prepareChatMessage (StringRef message) {
          break;
 
          // current map name
-      case 'm':
-         m_chatBuffer.replace ("%m", game.getMapName ());
+      case 'm': {
+         // players say "dust2", not "de_dust2"
+         StringRef mapName = game.getMapName ();
+         const auto sep = mapName.find ('_');
+
+         m_chatBuffer.replace ("%m", sep != StringRef::InvalidIndex && sep < 3 ? String (mapName.substr (sep + 1)) : String (mapName));
+         break;
+      }
+
+         // who killed the bot
+      case 'k':
+         m_chatBuffer.replace ("%k", humanizedName (game.indexOfPlayer (m_lastKiller)));
          break;
 
          // round time
@@ -394,7 +606,7 @@ void Bot::prepareChatMessage (StringRef message) {
 bool Bot::checkChatKeywords (String &reply) {
    // this function parse chat buffer, and prepare buffer to keyword searching
 
-   return chatlib.checkKeywords (utf8tools.strToUpper (m_sayTextBuffer.sayText), reply);
+   return chatlib.checkKeywords (utf8tools.strToUpper (m_sayTextBuffer.sayText), reply, this);
 }
 
 bool Bot::isReplyingToChat () {
@@ -457,11 +669,13 @@ void Bot::checkForChat () {
    // bot chatting turned on?
    if (rg.chance (cv_chat_percent.as <int> ())
       && m_lastChatTime + rg (6.0f, 10.0f) < game.time ()
-      && bots.getLastChatTimestamp () + rg (2.5f, 5.0f) < game.time ()
+      && bots.getLastChatTimestamp () + rg (8.0f, 15.0f) < game.time ()
       && !isReplyingToChat ()) {
 
-      if (conf.hasChatBank (Chat::Dead)) {
-         StringRef phrase = conf.pickRandomFromChatBank (Chat::Dead);
+      String phrase {};
+      bool teamOnly = false;
+
+      if (pickChatLine (Chat::Dead, phrase, teamOnly)) {
          bool sayBufferExists = false;
 
          // search for last messages, sayed
@@ -474,7 +688,7 @@ void Bot::checkForChat () {
 
          if (!sayBufferExists) {
             prepareChatMessage (phrase);
-            pushMsgQueue (BotMsg::Say);
+            pushMsgQueue (teamOnly ? BotMsg::SayTeam : BotMsg::Say);
 
             m_lastChatTime = game.time ();
             bots.setLastChatTimestamp (game.time ());

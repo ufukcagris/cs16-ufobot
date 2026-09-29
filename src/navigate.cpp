@@ -138,7 +138,7 @@ int Bot::findBestGoal () {
       if (gameState.isBombPlanted () && getCurrentTaskId () != Task::EscapeFromBomb && !gameState.getBombOrigin ().empty ()) {
 
          if (bots.hasBombSay (BombPlantedSay::ChatSay)) {
-            pushChatMessage (Chat::Plant);
+            pushChatMessage (Chat::Plant, true);
             bots.clearBombSay (BombPlantedSay::ChatSay);
          }
          return m_chosenGoalIndex = findBombNode ();

@@ -57,7 +57,7 @@ public:
    void addChatErrors (String &line);
 
    // chat helper to find keywords for given string
-   bool checkKeywords (StringRef line, String &reply);
+   bool checkKeywords (StringRef line, String &reply, Bot *bot);
 };
 
 // expose global

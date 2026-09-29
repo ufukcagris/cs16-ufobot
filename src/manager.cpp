@@ -861,8 +861,22 @@ void BotManager::setLastWinner (int winner) {
       m_teamData[Team::Terrorist].plantedLastRound = gameState.isBombPlanted ();
       ++m_roundsPlayed;
    }
+   const bool firstMessage = !gameState.isRoundOver ();
+
    m_lastWinner = winner;
    gameState.setRoundOver (true);
+
+   // a couple of bots comment on the round result
+   if (firstMessage) {
+      int said = 0;
+
+      for (const auto &bot : m_bots) {
+         if (said < 2 && rg.chance (9)) {
+            bot->pushChatMessage (Chat::RoundEnd, false, rg (1.0f, 4.0f));
+            ++said;
+         }
+      }
+   }
 
    if (cv_radio_mode.as <int> () != 2) {
       return;
@@ -1481,7 +1495,7 @@ void BotManager::disconnectBot (Bot *bot) {
    }
 }
 
-void BotManager::handleDeath (edict_t *killer, edict_t *victim) {
+void BotManager::handleDeath (edict_t *killer, edict_t *victim, bool headshot) {
    const auto killerTeam = game.getRealPlayerTeam (killer);
    const auto victimTeam = game.getRealPlayerTeam (victim);
 
@@ -1539,10 +1553,18 @@ void BotManager::handleDeath (edict_t *killer, edict_t *victim) {
       victimBot->spawned ();
 
       victimBot->m_isAlive = false;
+      victimBot->m_lastKiller = killer;
+      victimBot->m_chatHeadshot = headshot;
+
+      // sometimes react in chat to own death
+      if (game.isPlayerEntity (killer) && killerTeam != victimTeam && rg.chance (18)) {
+         victimBot->pushChatMessage (Chat::Died, false, rg (1.5f, 3.5f));
+      }
    }
 
    // is this message about a bot who killed somebody?
    if (killerBot != nullptr) {
+      killerBot->m_chatHeadshot = headshot;
       killerBot->setLastVictim (victim);
    }
 

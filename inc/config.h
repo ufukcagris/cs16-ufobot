@@ -148,6 +148,10 @@ public:
    }
 
    // pick random phrase from chat bank
+   const StringArray &getChatBank (int chatType) const {
+      return m_chat[chatType];
+   }
+
    StringRef pickRandomFromChatBank (int chatType) {
       return m_chat[chatType].random ();
    }

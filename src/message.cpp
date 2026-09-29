@@ -309,7 +309,7 @@ void MessageDispatcher::netMsgDeathMsg () {
    if (game.isNullEntity (killerEntity) || game.isNullEntity (victimEntity) || victimEntity == killerEntity) {
       return;
    }
-   bots.handleDeath (killerEntity, victimEntity);
+   bots.handleDeath (killerEntity, victimEntity, m_args.length () > 2 && m_args[2].long_ != 0);
 }
 
 void MessageDispatcher::netMsgScreenFade () {

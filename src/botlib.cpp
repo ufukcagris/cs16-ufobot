@@ -4151,13 +4151,27 @@ void Bot::updatePracticeDamage (edict_t *attacker, int damage) {
    practice.setDamage (m_team, victimIndex, attackerIndex, damageValue);
 }
 
-void Bot::pushChatMessage (int type, bool isTeamSay) {
+void Bot::pushChatMessage (int type, bool isTeamSay, float delay) {
    if (!conf.hasChatBank (type) || !cv_chat) {
       return;
    }
+   String text {};
+   bool teamOnly = false;
 
-   prepareChatMessage (conf.pickRandomFromChatBank (type));
-   pushMsgQueue (isTeamSay ? BotMsg::SayTeam : BotMsg::Say);
+   if (!pickChatLine (type, text, teamOnly)) {
+      return;
+   }
+   prepareChatMessage (text);
+
+   if (isTeamSay || teamOnly) {
+      pushMsgQueue (BotMsg::SayTeam);
+   }
+   else {
+      pushMsgQueue (BotMsg::Say);
+      m_chatSendTime = game.time () + delay;
+   }
+   m_lastChatTime = game.time ();
+   bots.setLastChatTimestamp (game.time ());
 }
 
 void Bot::dropWeaponForUser (edict_t *user, bool discardC4) {

@@ -818,6 +818,8 @@ public:
    edict_t *m_enemyBodyPartSet {}; // enemy the head/body aim decision was rolled for
    edict_t *m_lastEnemy {}; // pointer to last enemy entity
    edict_t *m_lastVictim {}; // pointer to killed entity
+   edict_t *m_lastKiller {}; // who killed the bot last (%k in chat)
+   bool m_chatHeadshot {}; // last kill or death was a headshot (chat condition)
    edict_t *m_trackingEdict {}; // pointer to last tracked player when camping/hiding
 
    Vector m_pathOrigin {}; // origin of node
@@ -866,7 +868,9 @@ public:
    void checkTeamDrop ();
    void sendToChat (StringRef message, bool teamOnly);
    void sendToChatLegacy (StringRef message, bool teamOnly);
-   void pushChatMessage (int type, bool isTeamSay = false);
+   void pushChatMessage (int type, bool isTeamSay = false, float delay = 0.0f);
+   bool chatLineFits (StringRef line, String &text, bool &teamOnly);
+   bool pickChatLine (int type, String &text, bool &teamOnly);
    void pushRadioMessage (int message);
    void pushChatterMessage (int message);
    bool pushCallout (edict_t *enemy, const Vector &pos, bool heard);

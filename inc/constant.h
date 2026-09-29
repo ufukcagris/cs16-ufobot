@@ -82,6 +82,8 @@ CR_DECLARE_SCOPED_ENUM (Chat,
    TeamKill, // id to team-kill chat array
    Hello, // id to welcome chat array
    NoKeyword, // id to no keyword chat array
+   Died, // id to chat right after being killed
+   RoundEnd, // id to round end chat array
    Count // number for array
 )
 

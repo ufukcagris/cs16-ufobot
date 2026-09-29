@@ -106,7 +106,7 @@ public:
    void execGameEntity (edict_t *ent);
    void forEach (ForEachBot handler);
    void disconnectBot (Bot *bot);
-   void handleDeath (edict_t *killer, edict_t *victim);
+   void handleDeath (edict_t *killer, edict_t *victim, bool headshot);
    void setLastWinner (int winner);
    void checkBotModel (edict_t *ent, char *infobuffer);
    void checkNeedsToBeKicked ();
@@ -120,6 +120,10 @@ public:
 
 public:
    // team buy decision, made on first request of the round (after round-start money was paid)
+   int getLossStreak (int team) const {
+      return team == Team::CT || team == Team::Terrorist ? m_teamData[team].lossStreak : 0;
+   }
+
    int getTeamBuyMode (int team) {
       if (team != Team::CT && team != Team::Terrorist) {
          return BuyMode::Full;

@@ -491,6 +491,14 @@ void BotConfig::loadChatConfig () {
             chat = &m_chat[Chat::TeamKill];
             continue;
          }
+         else if (line.startsWith ("[DIED]")) {
+            chat = &m_chat[Chat::Died];
+            continue;
+         }
+         else if (line.startsWith ("[ROUNDEND]")) {
+            chat = &m_chat[Chat::RoundEnd];
+            continue;
+         }
 
          if (chat != nullptr) {
             chat->push (line);
