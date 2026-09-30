@@ -1,7 +1,16 @@
 diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
-index 3a83e17..3f607f4 100644
+index 3a83e17..f7d9abe 100644
 --- a/android/app/build.gradle.kts
 +++ b/android/app/build.gradle.kts
+@@ -14,7 +14,7 @@ extensions.configure<ApplicationExtension> {
+ 	compileSdk = 35
+ 
+ 	defaultConfig {
+-		applicationId = "su.xash.engine"
++		applicationId = "com.ufobot.cs"
+ 		versionName = "0.21-" + getGitHash()
+ 		versionCode = getBuildNum()
+ 		minSdk = 21
 @@ -25,7 +25,7 @@ extensions.configure<ApplicationExtension> {
  		externalNativeBuild {
  			val engineRoot = projectDir.parentFile.parent
@@ -11,7 +20,20 @@ index 3a83e17..3f607f4 100644
  			experimentalProperties["ninja.path"] = File(engineRoot, "wscript").path
  			experimentalProperties["ninja.configure"] = "run-python"
  			experimentalProperties["ninja.arguments"] = setOf(
-@@ -106,6 +106,7 @@ extensions.configure<ApplicationExtension> {
+@@ -73,11 +73,9 @@ extensions.configure<ApplicationExtension> {
+ 		abortOnError = false
+ 	}
+ 
+-/*
+ 	androidResources {
+-		noCompress += ""
++		noCompress += "zip" // game data unpacked by LaunchActivity, needs openFd()
+ 	}
+-*/
+ 
+ 	packaging {
+ 		jniLibs {
+@@ -106,6 +104,7 @@ extensions.configure<ApplicationExtension> {
  		}
  
  		release {
@@ -28,6 +50,179 @@ index 88892d5..4f5a1bd 100755
  
 -exec python $@
 +exec "$(command -v python3 || command -v python)" "$@"
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 143b9ba..88354e5 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -64,7 +64,11 @@
+ 		android:requestLegacyExternalStorage="true">
+ 		<activity
+ 			android:name=".MainActivity"
+-			android:exported="true">
++			android:exported="false" />
++		<activity
++			android:name=".LaunchActivity"
++			android:exported="true"
++			android:screenOrientation="sensorLandscape">
+ 			<intent-filter>
+ 				<action android:name="android.intent.action.MAIN" />
+ 
+diff --git a/android/app/src/main/java/su/xash/engine/LaunchActivity.java b/android/app/src/main/java/su/xash/engine/LaunchActivity.java
+new file mode 100644
+index 0000000..5143769
+--- /dev/null
++++ b/android/app/src/main/java/su/xash/engine/LaunchActivity.java
+@@ -0,0 +1,114 @@
++package su.xash.engine;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.content.SharedPreferences;
++import android.graphics.Color;
++import android.os.Bundle;
++import android.view.Gravity;
++import android.widget.TextView;
++
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.FilterInputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.util.zip.ZipEntry;
++import java.util.zip.ZipInputStream;
++
++// The only launcher icon: unpacks the game data bundled in assets/xash.zip on first run
++// (and after an update), then starts Counter-Strike with ufoBot directly.
++public class LaunchActivity extends Activity {
++	private TextView mText;
++
++	@Override
++	protected void onCreate(Bundle savedInstanceState) {
++		super.onCreate(savedInstanceState);
++
++		mText = new TextView(this);
++		mText.setGravity(Gravity.CENTER);
++		mText.setTextColor(Color.WHITE);
++		mText.setBackgroundColor(Color.BLACK);
++		mText.setTextSize(18);
++		setContentView(mText);
++
++		final File base = new File(getExternalFilesDir(null), "xash");
++		final SharedPreferences prefs = getSharedPreferences("ufobot", MODE_PRIVATE);
++		final int version = BuildConfig.VERSION_CODE;
++
++		if (prefs.getInt("data_version", 0) == version && new File(base, "cstrike").isDirectory()) {
++			launch(base);
++			return;
++		}
++
++		mText.setText("Oyun dosyaları hazırlanıyor…");
++		new Thread(() -> {
++			try {
++				unpack(base);
++				prefs.edit().putInt("data_version", version).commit();
++				runOnUiThread(() -> launch(base));
++			} catch (IOException e) {
++				runOnUiThread(() -> mText.setText("Oyun dosyaları açılamadı:\n" + e.getMessage() + "\n\nTelefonda yeterli boş alan olduğundan emin olun."));
++			}
++		}).start();
++	}
++
++	private void unpack(File base) throws IOException {
++		final long total = getAssets().openFd("xash.zip").getLength();
++		final long[] read = {0};
++		final int[] shown = {-1};
++		InputStream raw = new FilterInputStream(getAssets().open("xash.zip")) {
++			@Override
++			public int read(byte[] b, int off, int len) throws IOException {
++				int n = super.read(b, off, len);
++				if (n > 0) {
++					read[0] += n;
++					int pct = (int) (read[0] * 100 / total);
++					if (pct != shown[0]) {
++						shown[0] = pct;
++						runOnUiThread(() -> mText.setText("Oyun dosyaları hazırlanıyor… %" + pct));
++					}
++				}
++				return n;
++			}
++		};
++
++		String root = base.getCanonicalPath() + File.separator;
++		byte[] buf = new byte[1 << 16];
++		try (ZipInputStream zip = new ZipInputStream(raw)) {
++			ZipEntry e;
++			while ((e = zip.getNextEntry()) != null) {
++				File out = new File(base, e.getName());
++				if (!out.getCanonicalPath().startsWith(root))
++					throw new IOException("bad entry " + e.getName());
++				if (e.isDirectory()) {
++					out.mkdirs();
++					continue;
++				}
++				// ponytail: only the player's config survives an update; other shipped files are overwritten
++				if (out.getName().equals("config.cfg") && out.exists())
++					continue;
++				out.getParentFile().mkdirs();
++				try (OutputStream os = new FileOutputStream(out)) {
++					int n;
++					while ((n = zip.read(buf)) > 0)
++						os.write(buf, 0, n);
++				}
++				// keep mtimes: the engine regenerates gameinfo.txt when liblist.gam looks newer
++				if (e.getTime() > 0)
++					out.setLastModified(e.getTime());
++			}
++		}
++	}
++
++	private void launch(File base) {
++		startActivity(new Intent(this, XashActivity.class)
++				.putExtra("gamedir", "cstrike")
++				.putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir)
++				.putExtra("basedir", base.getAbsolutePath())
++				.putExtra("argv", "-log -dll @ufobot")
++				.putExtra("package", getPackageName()));
++		finish();
++	}
++}
+diff --git a/android/app/src/main/res/values-es/strings.xml b/android/app/src/main/res/values-es/strings.xml
+index bacc498..742be52 100644
+--- a/android/app/src/main/res/values-es/strings.xml
++++ b/android/app/src/main/res/values-es/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-	<string name="app_name" translatable="false">Xash3D FWGS</string>
++	<string name="app_name" translatable="false">Counter-Strike</string>
+ 	<string name="library">Librería</string>
+ 	<string name="dedicated_server">Dedicado</string>
+ 	<string name="app_settings">Ajustes</string>
+diff --git a/android/app/src/main/res/values-fr/strings.xml b/android/app/src/main/res/values-fr/strings.xml
+index f0e93ad..b44a865 100644
+--- a/android/app/src/main/res/values-fr/strings.xml
++++ b/android/app/src/main/res/values-fr/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-	<string name="app_name" translatable="false">Xash3D FWGS</string>
++	<string name="app_name" translatable="false">Counter-Strike</string>
+ 	<string name="library">Bibliothèque</string>
+ 	<string name="dedicated_server">Dédié</string>
+ 	<string name="app_settings">Paramètres</string>
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index f75f320..4b227c7 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-	<string name="app_name" translatable="false">Xash3D FWGS</string>
++	<string name="app_name" translatable="false">Counter-Strike</string>
+ 	<string name="library">Library</string>
+ 	<string name="dedicated_server">Dedicated</string>
+ 	<string name="app_settings">Settings</string>
 diff --git a/engine/client/cl_scrn.c b/engine/client/cl_scrn.c
 index 6c550c7..294833a 100644
 --- a/engine/client/cl_scrn.c
