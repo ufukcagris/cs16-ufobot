@@ -139,7 +139,7 @@ diff --git a/3rdparty/cs16client-extras/3rdparty/ReGameDLL_CS b/3rdparty/cs16cli
 -Subproject commit 7be9d59dca1ee11d270e4631d7e3be0c67a1a82b
 +Subproject commit 7be9d59dca1ee11d270e4631d7e3be0c67a1a82b-dirty
 diff --git a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg
-index 54af0ba..0fa6319 100644
+index 54af0ba..0cd7b28 100644
 --- a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg
 +++ b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg
 @@ -3,7 +3,6 @@
@@ -156,13 +156,13 @@ index 54af0ba..0fa6319 100644
  // _look sensitivity settings
 -touch_pitch "50.000000"
 -touch_yaw "50.000000"
-+touch_pitch "150.000000"
-+touch_yaw "200.000000"
++touch_pitch "120.000000"
++touch_yaw "160.000000"
  
  // grid settings
  touch_grid_count "50"
 diff --git a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg
-index 54af0ba..34be892 100644
+index 54af0ba..4a86c53 100644
 --- a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg
 +++ b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg
 @@ -12,8 +12,8 @@ touch_forwardzone "0.124444"
@@ -171,8 +171,8 @@ index 54af0ba..34be892 100644
  // _look sensitivity settings
 -touch_pitch "50.000000"
 -touch_yaw "50.000000"
-+touch_pitch "150.000000"
-+touch_yaw "200.000000"
++touch_pitch "120.000000"
++touch_yaw "160.000000"
  
  // grid settings
  touch_grid_count "50"
