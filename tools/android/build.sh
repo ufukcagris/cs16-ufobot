@@ -44,6 +44,8 @@ for arg in "$@"; do
       echo 'touch_enable "1"' >> "$D/cstrike/config.cfg"
       # mobile: newbie bots (touch look speed lives in the APK's touch.cfg, see cs16client-extras)
       sed -i '' 's/^ufo_difficulty "[0-9]"/ufo_difficulty "0"/' "$D/cstrike/addons/ufobot/conf/ufobot.cfg"
+      # phone screens are darker than a monitor: lift dark corners so enemies stay visible
+      sed -i '' -e 's/^brightness .*/brightness "2.0"/' -e 's/^gamma .*/gamma "2.8"/' "$D/cstrike/config.cfg"
       # Android shared storage has no symlinks
       find "$D" -type l | while read -r l; do t=$(readlink -f "$l"); rm "$l"; cp "$t" "$l"; done
       adb push "$D" /sdcard/
