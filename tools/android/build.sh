@@ -39,7 +39,9 @@ for arg in "$@"; do
          --exclude='/valve/config.cfg' --exclude='console_history.txt' --exclude='history_servers.lst' --exclude='voice_ban.dt' \
          --exclude='.xash_id' --exclude='.fontcache' --exclude='/cstrike/save' --exclude='/cstrike/logs' \
          --exclude='/cstrike/addons/ufobot/data/logs' --exclude='/cstrike/video.cfg' --exclude='engine.log'
-      sed -i '' -e '/^name /d' "$D/cstrike/config.cfg"
+      # no nick; touch controls on with the engine's default layout (the desktop config points at a missing profile)
+      sed -i '' -e '/^name /d' -e '/^touch_config_file /d' -e '/^touch_enable /d' "$D/cstrike/config.cfg"
+      echo 'touch_enable "1"' >> "$D/cstrike/config.cfg"
       # Android shared storage has no symlinks
       find "$D" -type l | while read -r l; do t=$(readlink -f "$l"); rm "$l"; cp "$t" "$l"; done
       adb push "$D" /sdcard/

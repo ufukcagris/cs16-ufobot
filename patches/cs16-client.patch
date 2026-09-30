@@ -54,7 +54,7 @@ index a4be24b..718e2af 100644
  			shrinkResources = true
  
 diff --git a/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java b/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java
-index 3e05cfe..9e562fc 100644
+index 3e05cfe..7a131b2 100644
 --- a/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java
 +++ b/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java
 @@ -31,7 +31,7 @@ public class CZeroActivity extends Activity {
@@ -62,12 +62,12 @@ index 3e05cfe..9e562fc 100644
                  .putExtra("gamedir", "czero")
                  .putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir)
 -                .putExtra("argv", "-dev 2 -log -dll @yapb")
-+                .putExtra("argv", "-dev 2 -log -dll @ufobot")
++                .putExtra("argv", "-log -dll @ufobot")
                  .putExtra("package", getPackageName()));
          finish();
      }
 diff --git a/android/app/src/main/java/su/xash/cs16client/MainActivity.java b/android/app/src/main/java/su/xash/cs16client/MainActivity.java
-index 6cfa88c..06c6ae4 100644
+index 6cfa88c..f686e73 100644
 --- a/android/app/src/main/java/su/xash/cs16client/MainActivity.java
 +++ b/android/app/src/main/java/su/xash/cs16client/MainActivity.java
 @@ -31,7 +31,7 @@ public class MainActivity extends Activity {
@@ -75,7 +75,7 @@ index 6cfa88c..06c6ae4 100644
                  .putExtra("gamedir", "cstrike")
                  .putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir)
 -                .putExtra("argv", "-dev 2 -log -dll @yapb")
-+                .putExtra("argv", "-dev 2 -log -dll @ufobot")
++                .putExtra("argv", "-log -dll @ufobot")
                  .putExtra("package", getPackageName()));
          finish();
      }

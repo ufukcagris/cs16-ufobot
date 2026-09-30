@@ -315,21 +315,32 @@ float BotSupport::getWaveFileDuration (StringRef filename) {
    using WaveHeader = WaveHelper <>::Header;
    auto filePath = strings.joinPath (cv_chatter_path.as <StringRef> (), strings.format ("%s.wav", filename));
 
-   MemFile fp (filePath);
-
-   // we're got valid handle?
-   if (!fp) {
-      return kZeroLength;
-   }
-
    WaveHeader hdr {};
    static WaveHelper wh {};
+   size_t got = 0;
 
-   if (fp.read (&hdr, sizeof (WaveHeader)) == 0) {
+   // loose file: read only the header (MemFile pulls the whole file through the engine, slow on Android storage)
+   File loose (strings.joinPath (game.getRunningModName (), filePath), "rb");
+
+   if (loose) {
+      got = loose.read (&hdr, sizeof (WaveHeader));
+      loose.close ();
+   }
+   else {
+      MemFile fp (filePath);
+
+      // we're got valid handle?
+      if (!fp) {
+         return kZeroLength;
+      }
+      got = fp.read (&hdr, sizeof (WaveHeader));
+      fp.close ();
+   }
+
+   if (got == 0) {
       logger.error ("WAVE %s - has wrong or unsupported format.", filePath);
       return kZeroLength;
    }
-   fp.close ();
 
    if (!wh.isWave (hdr.wave)) {
       logger.error ("WAVE %s - has wrong wave chunk id.", filePath);

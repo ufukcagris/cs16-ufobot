@@ -112,10 +112,22 @@ void BotCallouts::load () {
    }
    file.close ();
 
+   // list the sound folder once: probing every possible name (~5000 on dust2) takes minutes on Android shared storage
+   const String soundDir = strings.joinPath (game.getRunningModName (), cv_chatter_path.as <StringRef> (), "callout", map);
+   HashMap <String, bool> present {};
+
+   for (FileEnumerator it (strings.joinPath (soundDir, "*.wav")); it; it.next ()) {
+      present[it.getMatch ()] = true;
+   }
+
    // scan the sound files: <zone>_<kind><n> and <from>-<to>_<n>
-   auto scan = [&] (Bank &bank, StringRef prefix, StringRef zoneLabel, int kind) {
+   auto scan = [&] (Bank &bank, const String &prefix, const String &zoneLabel, int kind) { // owned copies: format buffers are reused
       for (int n = 1; n <= kMaxVariants; ++n) {
-         auto name = strings.format ("callout/%s/%s%d", map.chars (), prefix.chars (), n);
+         // an empty listing means the sounds live in a pak, so fall back to probing through the engine
+         if (!present.empty () && !present.exists (strings.joinPath (soundDir, strings.format ("%s%d.wav", prefix.chars (), n)))) {
+            continue;
+         }
+         const String name = strings.format ("callout/%s/%s%d", map.chars (), prefix.chars (), n);
          const auto duration = util.getWaveFileDuration (name);
 
          if (duration > 0.0f) {
