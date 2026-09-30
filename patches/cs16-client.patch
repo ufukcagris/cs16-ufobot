@@ -1,0 +1,134 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c80b503..8a4e15b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -67,16 +67,20 @@ if(BUILD_SERVER)
+ 	# 	BUILD_IN_SOURCE 1
+ 	# 	INSTALL_COMMAND meson install -C build --destdir ${CMAKE_INSTALL_PREFIX}
+ 	# )
+-	add_subdirectory(3rdparty/yapb)
++	# ufoBot replaces the bundled yapb; on desktop it is built on its own (tools/macos/build.sh)
++	if(ANDROID)
++		set(UFOBOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../_ufobot_src" CACHE PATH "ufoBot source")
++		add_subdirectory(${UFOBOT_DIR} ufobot)
++	endif()
+ 
+ 	if(MSVC)
+ 		# Limit YaPB to one concurrent compile job because MSVC shares one
+ 		# compiler PDB between all source files of this target.
+ 		set_property(GLOBAL APPEND PROPERTY JOB_POOLS yapb_compile_pool=1)
+-		set_property(TARGET yapb PROPERTY JOB_POOL_COMPILE yapb_compile_pool)
++		# set_property(TARGET yapb PROPERTY JOB_POOL_COMPILE yapb_compile_pool)
+     endif()
+ 
+-	set_target_postfix(yapb)
++	# set_target_postfix(yapb)
+ 
+ 	set(XASH_COMPAT ON CACHE BOOL "" FORCE)
+ 	add_subdirectory(3rdparty/ReGameDLL_CS)
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index a4be24b..718e2af 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -6,11 +6,12 @@ apply plugin: "com.android.application"
+ 
+ android {
+ 	namespace = "su.xash.cs16client"
+-	ndkVersion = "28.2.13676358"
++	ndkVersion = "29.0.14206865"
+ 	compileSdk = 36
+ 
+ 	defaultConfig {
+-		applicationId = "su.xash.cs16client"
++		applicationId = "com.ufobot.cs16"
++		ndk { abiFilters "arm64-v8a" }
+ 		versionName = "1.35-" + getGitHash()
+ 		versionCode = getBuildNum()
+ 		minSdk = 21
+@@ -62,6 +63,7 @@ android {
+ 		}
+ 
+ 		release {
++			signingConfig = signingConfigs.debug
+ 			minifyEnabled = true
+ 			shrinkResources = true
+ 
+diff --git a/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java b/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java
+index 3e05cfe..9e562fc 100644
+--- a/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java
++++ b/android/app/src/main/java/su/xash/cs16client/CZeroActivity.java
+@@ -31,7 +31,7 @@ public class CZeroActivity extends Activity {
+                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                 .putExtra("gamedir", "czero")
+                 .putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir)
+-                .putExtra("argv", "-dev 2 -log -dll @yapb")
++                .putExtra("argv", "-dev 2 -log -dll @ufobot")
+                 .putExtra("package", getPackageName()));
+         finish();
+     }
+diff --git a/android/app/src/main/java/su/xash/cs16client/MainActivity.java b/android/app/src/main/java/su/xash/cs16client/MainActivity.java
+index 6cfa88c..06c6ae4 100644
+--- a/android/app/src/main/java/su/xash/cs16client/MainActivity.java
++++ b/android/app/src/main/java/su/xash/cs16client/MainActivity.java
+@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
+                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                 .putExtra("gamedir", "cstrike")
+                 .putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir)
+-                .putExtra("argv", "-dev 2 -log -dll @yapb")
++                .putExtra("argv", "-dev 2 -log -dll @ufobot")
+                 .putExtra("package", getPackageName()));
+         finish();
+     }
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 6c97c86..661bfb0 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">CS16Client</string>
++    <string name="app_name">Counter-Strike</string>
+ </resources>
+\ No newline at end of file
+diff --git a/cl_dll/draw_util.cpp b/cl_dll/draw_util.cpp
+index c585f3c..6bbace1 100644
+--- a/cl_dll/draw_util.cpp
++++ b/cl_dll/draw_util.cpp
+@@ -78,6 +78,22 @@ int Con_UtfProcessCharForce( int in )
+ 		return Q_UnicodeToCP1251( ch );
+ 	if( g_codepage == 1252 )
+ 		return Q_UnicodeToCP1252( ch );
++	if( g_codepage == 1254 )
++	{
++		// Turkish: Latin-1 except six letters, must match the engine's mapping
++		switch( ch )
++		{
++		case 0x011E: return 0xD0; // Ğ
++		case 0x0130: return 0xDD; // İ
++		case 0x015E: return 0xDE; // Ş
++		case 0x011F: return 0xF0; // ğ
++		case 0x0131: return 0xFD; // ı
++		case 0x015F: return 0xFE; // ş
++		case 0xD0: case 0xDD: case 0xDE: case 0xF0: case 0xFD: case 0xFE:
++			return '?';
++		}
++		return ch < 0xFF ? ch : '?';
++	}
+ 
+ 	return '?'; // not implemented yet
+ }
+diff --git a/cl_dll/hud_redraw.cpp b/cl_dll/hud_redraw.cpp
+index 1f2ad59..938a2f1 100644
+--- a/cl_dll/hud_redraw.cpp
++++ b/cl_dll/hud_redraw.cpp
+@@ -146,6 +146,10 @@ int CHud :: Redraw( float flTime, int intermission )
+ 	{
+ 		g_codepage = 1252;
+ 	}
++	else if( !stricmp( con_charset->string, "cp1254" ))
++	{
++		g_codepage = 1254;
++	}
+ 	else
+ 	{
+ 		g_codepage = 0;

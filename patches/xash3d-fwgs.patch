@@ -1,0 +1,158 @@
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 3a83e17..3f607f4 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -25,7 +25,7 @@ extensions.configure<ApplicationExtension> {
+ 		externalNativeBuild {
+ 			val engineRoot = projectDir.parentFile.parent
+ 
+-			experimentalProperties["ninja.abiFilters"] = setOf("armeabi-v7a", "arm64-v8a", "x86")
++			experimentalProperties["ninja.abiFilters"] = setOf("arm64-v8a")
+ 			experimentalProperties["ninja.path"] = File(engineRoot, "wscript").path
+ 			experimentalProperties["ninja.configure"] = "run-python"
+ 			experimentalProperties["ninja.arguments"] = setOf(
+@@ -106,6 +106,7 @@ extensions.configure<ApplicationExtension> {
+ 		}
+ 
+ 		release {
++			signingConfig = signingConfigs.getByName("androidDebugKey")
+ 			isMinifyEnabled = true
+ 			isShrinkResources = true
+ 			proguardFiles(
+diff --git a/android/app/run-python b/android/app/run-python
+index 88892d5..4f5a1bd 100755
+--- a/android/app/run-python
++++ b/android/app/run-python
+@@ -1,3 +1,3 @@
+ #!/bin/bash
+ 
+-exec python $@
++exec "$(command -v python3 || command -v python)" "$@"
+diff --git a/engine/client/console.c b/engine/client/console.c
+index 62ac3eb..f305ec3 100644
+--- a/engine/client/console.c
++++ b/engine/client/console.c
+@@ -640,6 +640,8 @@ int Con_UtfProcessCharForce( int in )
+ 		return Q_UnicodeToCP1251( ch );
+ 	if( g_codepage == 1252 )
+ 		return Q_UnicodeToCP1252( ch );
++	if( g_codepage == 1254 )
++		return Q_UnicodeToCP1254( ch );
+ 
+ 	return '?'; // not implemented yet
+ }
+@@ -2200,6 +2202,10 @@ void Con_RunConsole( void )
+ 		{
+ 			g_codepage = 1252;
+ 		}
++		else if( !Q_stricmp( con_charset.string, "cp1254" ))
++		{
++			g_codepage = 1254;
++		}
+ 		else
+ 		{
+ 			g_codepage = 0;
+diff --git a/public/utflib.c b/public/utflib.c
+index 9d14302..5f56ad3 100644
+--- a/public/utflib.c
++++ b/public/utflib.c
+@@ -235,3 +235,20 @@ uint32_t Q_UnicodeToCP1252( uint32_t uc )
+ 	// this is NOT valid way to convert Unicode codepoint back to CP1252!!!
+ 	return uc < 0xFF ? uc : '?';
+ }
++
++uint32_t Q_UnicodeToCP1254( uint32_t uc )
++{
++	// Turkish: same as Latin-1 except six letters
++	switch( uc )
++	{
++	case 0x011E: return 0xD0; // Ğ
++	case 0x0130: return 0xDD; // İ
++	case 0x015E: return 0xDE; // Ş
++	case 0x011F: return 0xF0; // ğ
++	case 0x0131: return 0xFD; // ı
++	case 0x015F: return 0xFE; // ş
++	case 0xD0: case 0xDD: case 0xDE: case 0xF0: case 0xFD: case 0xFE:
++		return '?';
++	}
++	return uc < 0xFF ? uc : '?';
++}
+diff --git a/public/utflib.h b/public/utflib.h
+index d6f8492..f877a84 100644
+--- a/public/utflib.h
++++ b/public/utflib.h
+@@ -40,5 +40,6 @@ size_t Q_UTF16ToUTF8( char *dst, size_t dstsize, const uint16_t *src, size_t src
+ // function to convert Unicode codepoints into CP1251 or CP1252
+ uint32_t Q_UnicodeToCP1251( uint32_t uc );
+ uint32_t Q_UnicodeToCP1252( uint32_t uc );
++uint32_t Q_UnicodeToCP1254( uint32_t uc );
+ 
+ #endif // UTFLIB_H
+diff --git a/scripts/configure-ninja.py b/scripts/configure-ninja.py
+index f10ca3e..4763ad8 100755
+--- a/scripts/configure-ninja.py
++++ b/scripts/configure-ninja.py
+@@ -40,6 +40,12 @@ def run_cmake(root, out, toolchain, abi, build_type, ndk_root, min_sdk, *args):
+ 		"-DCMAKE_SYSTEM_VERSION={}".format(min_sdk),
+ 		"-B{}".format(out), "-GNinja"]
+ 
++	# gradle does not pass PATH through, so point CMake at the SDK's ninja explicitly
++	import glob, shutil
++	ninja = shutil.which("ninja") or next(iter(sorted(glob.glob(os.path.join(ndk_root, "..", "..", "cmake", "*", "bin", "ninja")))), None)
++	if ninja:
++		cmake_exec.append("-DCMAKE_MAKE_PROGRAM={}".format(os.path.abspath(ninja)))
++
+ 	cmake_exec.extend(args)
+ 	cmake_process = subprocess.Popen(cmake_exec)
+ 	cmake_process.communicate()
+diff --git a/scripts/waifulib/ninja.py b/scripts/waifulib/ninja.py
+index 13eb346..ab7b4f6 100644
+--- a/scripts/waifulib/ninja.py
++++ b/scripts/waifulib/ninja.py
+@@ -13,6 +13,7 @@
+ 
+ import io
+ import os
++import sys
+ import abc
+ 
+ try:
+@@ -281,7 +282,7 @@ class NinjaContext(Build.BuildContext):
+ 
+ 		writer.rule(
+ 			"waf_build",
+-			command="python {} build {} {} {} --targets=$tgt".format(
++			command=sys.executable + " {} build {} {} {} --targets=$tgt".format(
+ 				os.path.join(self.top_dir, "scripts", "build-ninja.py"),
+ 				self.top_dir, os.path.dirname(self.out_dir), Options.lockfile)
+ 		)
+@@ -289,14 +290,14 @@ class NinjaContext(Build.BuildContext):
+ 
+ 		writer.rule(
+ 			"waf_build_all",
+-			command="python {} build {} {} {}".format(os.path.join(self.top_dir, "scripts", "build-ninja.py"),
++			command=sys.executable + " {} build {} {} {}".format(os.path.join(self.top_dir, "scripts", "build-ninja.py"),
+ 													  self.top_dir, os.path.dirname(self.out_dir), Options.lockfile)
+ 		)
+ 		writer.newline()
+ 
+ 		writer.rule(
+ 			"waf_clean",
+-			command="python {} clean {} {} {}".format(os.path.join(self.top_dir, "scripts", "build-ninja.py"),
++			command=sys.executable + " {} clean {} {} {}".format(os.path.join(self.top_dir, "scripts", "build-ninja.py"),
+ 													  self.top_dir, os.path.dirname(self.out_dir), Options.lockfile)
+ 		)
+ 		writer.newline()
+diff --git a/wscript b/wscript
+index 3158145..8301dce 100644
+--- a/wscript
++++ b/wscript
+@@ -275,7 +275,7 @@ def configure(conf):
+ 
+ 	# Set default options for some platforms
+ 	if conf.env.DEST_OS == 'android':
+-		conf.options.NANOGL           = True
++		conf.options.NANOGL           = False # ref_gles1 fails to link its FBO calls at this revision
+ 		conf.options.GLWES            = False # deprecated
+ 		conf.options.GL4ES            = True
+ 		conf.options.GLES3COMPAT      = True
