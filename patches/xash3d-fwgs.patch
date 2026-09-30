@@ -28,6 +28,56 @@ index 88892d5..4f5a1bd 100755
  
 -exec python $@
 +exec "$(command -v python3 || command -v python)" "$@"
+diff --git a/engine/client/cl_scrn.c b/engine/client/cl_scrn.c
+index 6c550c7..db15418 100644
+--- a/engine/client/cl_scrn.c
++++ b/engine/client/cl_scrn.c
+@@ -486,6 +486,45 @@ static qboolean SCR_DrawPlaque( void )
+ 	return false;
+ }
+ 
++/*
++================
++SCR_LoadingStatus
++
++draws one frame with the current load stage and a progress bar, so a slow
++map load (mobile storage) does not look like a frozen screen
++================
++*/
++void SCR_LoadingStatus( const char *text, float frac )
++{
++	const rgba_t white = { 255, 255, 255, 255 };
++	cl_font_t *font = cls.creditsFont.valid ? &cls.creditsFont : NULL;
++	int w = 0, h = 0, bw, bh, bx, by;
++
++	if( !ref.initialized || host.status == HOST_SLEEP )
++		return;
++
++	ref.dllFuncs.R_BeginFrame( false );
++	ref.dllFuncs.R_Set2DMode( true );
++	ref.dllFuncs.FillRGBA( kRenderNormal, 0, 0, refState.width, refState.height, 0, 0, 0, 255 );
++
++	if( font )
++		CL_DrawStringLen( font, text, &w, &h, FONT_DRAW_UTF8 );
++	else Con_DrawStringLen( text, &w, &h );
++
++	bw = refState.width / 3;
++	bh = Q_max( h / 3, 4 );
++	bx = ( refState.width - bw ) / 2;
++	by = refState.height / 2 + h;
++
++	if( font )
++		CL_DrawString(( refState.width - w ) / 2, refState.height / 2 - h, text, white, font, FONT_DRAW_UTF8 | FONT_DRAW_FORCECOL );
++	else Con_DrawString(( refState.width - w ) / 2, refState.height / 2 - h, text, white );
++
++	ref.dllFuncs.FillRGBA( kRenderNormal, bx, by, bw, bh, 70, 70, 70, 255 );
++	ref.dllFuncs.FillRGBA( kRenderNormal, bx, by, bw * bound( 0.0f, frac, 1.0f ), bh, 255, 160, 40, 255 );
++	ref.dllFuncs.R_EndFrame();
++}
++
+ /*
+ ================
+ SCR_BeginLoadingPlaque
 diff --git a/engine/client/console.c b/engine/client/console.c
 index 62ac3eb..f305ec3 100644
 --- a/engine/client/console.c
@@ -52,6 +102,71 @@ index 62ac3eb..f305ec3 100644
  		else
  		{
  			g_codepage = 0;
+diff --git a/engine/client/parse/cl_parse.c b/engine/client/parse/cl_parse.c
+index 29acaf7..82073e8 100644
+--- a/engine/client/parse/cl_parse.c
++++ b/engine/client/parse/cl_parse.c
+@@ -1692,6 +1692,9 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
+ 		{
+ 			Con_Printf( "Setting up renderer...\n" );
+ 
++			if( !cl.background )
++				SCR_LoadingStatus( "Kaplamalar ve modeller yükleniyor...", 0.85f );
++
+ 			// load tempent sprites (glowshell, muzzleflashes etc)
+ 			CL_LoadClientSprites ();
+ 
+diff --git a/engine/common/common.h b/engine/common/common.h
+index a6a6ee0..12b7cee 100644
+--- a/engine/common/common.h
++++ b/engine/common/common.h
+@@ -806,6 +806,7 @@ void Con_Init( void );
+ void SCR_Init( void );
+ void SCR_UpdateScreen( void );
+ void SCR_BeginLoadingPlaque( qboolean is_background );
++void SCR_LoadingStatus( const char *text, float frac );
+ void SCR_CheckStartupVids( void );
+ void SCR_Shutdown( void );
+ void Con_Print( const char *txt );
+diff --git a/engine/common/dedicated.c b/engine/common/dedicated.c
+index 4be46bd..cb3796c 100644
+--- a/engine/common/dedicated.c
++++ b/engine/common/dedicated.c
+@@ -121,6 +121,11 @@ void SCR_BeginLoadingPlaque( qboolean is_background )
+ 
+ }
+ 
++void SCR_LoadingStatus( const char *text, float frac )
++{
++
++}
++
+ void S_StopAllSounds( qboolean ambient )
+ {
+ 
+diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
+index 3df187a..4821d25 100644
+--- a/engine/server/sv_init.c
++++ b/engine/server/sv_init.c
+@@ -1105,10 +1105,18 @@ State machine exec new map
+ */
+ void SV_ExecLoadLevel( void )
+ {
++	const qboolean status = !GameState->backgroundMap;
++
+ 	SV_SetStringArrayMode( false );
++
++	if( status ) SCR_LoadingStatus( va( "Harita yükleniyor: %s", GameState->levelName ), 0.1f );
++
+ 	if( SV_SpawnServer( GameState->levelName, NULL, GameState->backgroundMap ))
+ 	{
++		if( status ) SCR_LoadingStatus( "Oyun hazırlanıyor...", 0.3f );
+ 		SV_SpawnEntities( GameState->levelName );
++
++		if( status ) SCR_LoadingStatus( "Botlar hazırlanıyor...", 0.6f );
+ 		SV_ActivateServer( true );
+ 	}
+ }
 diff --git a/public/utflib.c b/public/utflib.c
 index 9d14302..5f56ad3 100644
 --- a/public/utflib.c

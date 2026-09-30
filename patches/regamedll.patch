@@ -1,3 +1,19 @@
+diff --git a/regamedll/dlls/bot/cs_bot_manager.cpp b/regamedll/dlls/bot/cs_bot_manager.cpp
+index 16ad768..f488d99 100644
+--- a/regamedll/dlls/bot/cs_bot_manager.cpp
++++ b/regamedll/dlls/bot/cs_bot_manager.cpp
+@@ -56,8 +56,9 @@ CCSBotManager::CCSBotManager()
+ 	m_bServerActive = false;
+ 
+ 	TheBotPhrases = new BotPhraseManager;
+-	// load the database of bot radio chatter
+-	TheBotPhrases->Initialize("BotChatter.db", 0);
++	// ufoBot replaces the built-in bots, so their radio chatter is never used; parsing it probes ~800
++	// English wav files that ufoBot's Turkish pack does not ship, which stalls map load on Android storage
++	// TheBotPhrases->Initialize("BotChatter.db", 0);
+ 
+ 	TheBotProfiles = new BotProfileManager;
+ 	// make sure default voice bank is first
 diff --git a/regamedll/dlls/hostage/hostage.cpp b/regamedll/dlls/hostage/hostage.cpp
 index 666b040..156c1b9 100644
 --- a/regamedll/dlls/hostage/hostage.cpp
