@@ -42,9 +42,8 @@ for arg in "$@"; do
       # no nick; touch controls on with the engine's default layout (the desktop config points at a missing profile)
       sed -i '' -e '/^name /d' -e '/^touch_config_file /d' -e '/^touch_enable /d' "$D/cstrike/config.cfg"
       echo 'touch_enable "1"' >> "$D/cstrike/config.cfg"
-      # mobile: newbie bots, faster touch look (engine default 120/90)
+      # mobile: newbie bots (touch look speed lives in the APK's touch.cfg, see cs16client-extras)
       sed -i '' 's/^ufo_difficulty "[0-9]"/ufo_difficulty "0"/' "$D/cstrike/addons/ufobot/conf/ufobot.cfg"
-      printf '// mobil: dokunmatik bakis hassasiyeti (motor varsayilani 120/90)\ntouch_yaw "260"\ntouch_pitch "190"\n' >> "$D/cstrike/userconfig.cfg"
       # Android shared storage has no symlinks
       find "$D" -type l | while read -r l; do t=$(readlink -f "$l"); rm "$l"; cp "$t" "$l"; done
       adb push "$D" /sdcard/
