@@ -109,6 +109,6 @@ tools/android/build.sh   # tek dosya Counter-Strike.apk (--install ile bağlı t
 
 ## Lisans
 
-ufoBot, PODBot/YaPB tabanlıdır; orijinal telif bildirimi için [LICENSE](LICENSE).
+ufoBot MIT lisanslıdır, ayrıntılar için [LICENSE](LICENSE).
 Motor, istemci ve sunucu kendi lisanslarıyla (GPL) dağıtılır. Counter-Strike, Valve Corporation'ın
 ticari markasıdır; bu proje Valve ile bağlantılı değildir.
