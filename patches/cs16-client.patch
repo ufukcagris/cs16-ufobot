@@ -139,7 +139,7 @@ diff --git a/3rdparty/cs16client-extras/3rdparty/ReGameDLL_CS b/3rdparty/cs16cli
 -Subproject commit 7be9d59dca1ee11d270e4631d7e3be0c67a1a82b
 +Subproject commit 7be9d59dca1ee11d270e4631d7e3be0c67a1a82b-dirty
 diff --git a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg
-index 54af0ba..0cd7b28 100644
+index 54af0ba..6f80284 100644
 --- a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg
 +++ b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch.cfg
 @@ -3,7 +3,6 @@
@@ -161,6 +161,24 @@ index 54af0ba..0cd7b28 100644
  
  // grid settings
  touch_grid_count "50"
+@@ -50,7 +49,7 @@ touch_addbutton "walk" "touch/gfx/walk" "+speed" 0.080000 0.782222 0.180000 0.96
+ touch_addbutton "score" "touch/gfx/score" "scoreboard" 0.920000 0.000000 1.000000 0.142222 255 255 255 150 0 1
+ touch_addbutton "attack2" "touch/gfx/attack2" "+attack2" 0.780000 0.177778 0.860000 0.320000 255 255 255 150 0 1
+ touch_addbutton "use" "touch/gfx/use" "+use" 0.920000 0.355556 1.000000 0.497778 255 255 255 150 0 1
+-touch_addbutton "reload" "touch/gfx/reload" "+reload" 0.000000 0.533333 0.100000 0.711111 255 255 255 150 0 1
++touch_addbutton "reload" "touch/gfx/reload" "+reload" 0.905000 0.533333 0.995000 0.700000 255 255 255 150 0 1
+ touch_addbutton "say" "touch/gfx/chat_all" "touch_hide say;touch_hide say2;messagemode" 0.080000 0.248889 0.140000 0.355556 255 255 255 150 1 1
+ touch_addbutton "say2" "touch/gfx/chat_team" "touch_hide say;touch_hide say2;messagemode2" 0.160000 0.248889 0.220000 0.355556 255 255 255 150 1 1
+ touch_addbutton "change_team" "touch/gfx/change_team" "chooseteam" 0.000000 0.817778 0.060000 0.924444 255 255 255 150 0 1
+@@ -72,6 +71,8 @@ touch_addbutton "invnext" "touch/gfx/right" "invnext" 0.060000 0.711111 0.120000
+ touch_addbutton "radio" "touch/gfx/radio" "showvguimenu 38" 0.000000 0.391111 0.060000 0.497778 255 255 255 150 0 1
+ touch_addbutton "touch_edit" "touch/gfx/settings" "touch_enableedit" 0.460000 0.000000 0.540000 0.142222 255 255 255 150 0 1
+ touch_addbutton "spraypaint" "touch/gfx/spraypaint" "impulse 201" 0.820000 0.000000 0.880000 0.106667 255 255 255 150 0 1
++// second fire button for the left thumb: shoot while the right thumb aims
++touch_addbutton "attack_left" "touch/gfx/attack" "+attack" 0.140000 0.400000 0.240000 0.580000 255 255 255 150 0 1
+ touch_addbutton "attack" "touch/gfx/attack" "+attack" 0.780000 0.391111 0.900000 0.604444 255 255 255 150 0 1
+ touch_addbutton "duck" "touch/gfx/duck" "+duck" 0.900000 0.711111 1.000000 0.888889 255 255 255 150 512 1
+ touch_addbutton "chat" "touch/gfx/chat" "toggle_chat" 0.000000 0.248889 0.060000 0.355556 255 255 255 150 1 1
 diff --git a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg b/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg
 index 54af0ba..4a86c53 100644
 --- a/3rdparty/cs16client-extras/3rdparty/cs16client-extras/touch_presets/phone_ahsim.cfg
