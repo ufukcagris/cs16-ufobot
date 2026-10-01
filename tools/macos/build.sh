@@ -98,8 +98,12 @@ rsync -a "$G/" "$APP/Contents/Resources/game/" \
    --exclude='/cstrike/logs' --exclude='/cstrike/addons/ufobot/data/logs'
 # first-run settings come from the dev install (HUD scale, brightness, binds), minus the player's nick
 sed -i '' -e '/^name /d' -e 's/"yb menu"/"ufo menu"/' "$APP/Contents/Resources/game/cstrike/config.cfg"
-# fullscreen at whatever resolution the Mac has
-printf 'fullscreen "1"\nr_refdll "gl"\nvid_maximized "0"\n' > "$APP/Contents/Resources/game/cstrike/video.cfg"
+# radio menus as text: the client's default draws them as touch buttons, invisible on a Mac.
+# userconfig.cfg runs after config.cfg and, unlike it, is refreshed on update, so existing installs get it too
+echo '_extended_menus "0"' >> "$APP/Contents/Resources/game/cstrike/userconfig.cfg"
+# fullscreen 2 = macOS fullscreen in its own Space at the desktop resolution; 1 switches the display mode,
+# which covers the main desktop and makes switching back to the game slow
+printf 'fullscreen "2"\nr_refdll "gl"\nvid_maximized "0"\n' > "$APP/Contents/Resources/game/cstrike/video.cfg"
 echo "$VERSION" > "$APP/Contents/Resources/game/.version"
 
 clang -O2 -Wall -framework CoreFoundation -o "$APP/Contents/MacOS/Counter-Strike" "$HERE/launcher.c"
