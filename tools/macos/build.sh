@@ -109,11 +109,44 @@ codesign --force --sign - "$APP"
 
 say "Counter-Strike.dmg"
 STAGE=$OUT/dmg-stage
-rm -rf "$STAGE" "$OUT/Counter-Strike.dmg"
-mkdir -p "$STAGE"
+RW=$OUT/dmg-rw.dmg
+VOL=/Volumes/Counter-Strike
+[ -d "$VOL" ] && { echo "eject $VOL first"; exit 1; }
+rm -rf "$STAGE" "$RW" "$OUT/Counter-Strike.dmg"
+mkdir -p "$STAGE/.background"
 cp -c -R "$APP" "$STAGE/" 2>/dev/null || cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Counter-Strike" -srcfolder "$STAGE" -fs APFS -format ULMO -ov "$OUT/Counter-Strike.dmg" >/dev/null
-rm -rf "$STAGE"
+# window art with the first-run steps (the app is unsigned, Gatekeeper asks once)
+python3 "$HERE/dmg_background.py" "$STAGE/.background/bg1.png" 1
+python3 "$HERE/dmg_background.py" "$STAGE/.background/bg2.png" 2
+tiffutil -cathidpicheck "$STAGE/.background/bg1.png" "$STAGE/.background/bg2.png" -out "$STAGE/.background/bg.tiff" 2>/dev/null
+rm "$STAGE"/.background/*.png
+hdiutil create -volname "Counter-Strike" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
+hdiutil attach "$RW" -noautoopen -quiet
+# icon positions match dmg_background.py; Finder stores the layout in the volume's .DS_Store
+osascript <<'EOF'
+tell application "Finder" to tell disk "Counter-Strike"
+   open
+   set current view of container window to icon view
+   set toolbar visible of container window to false
+   set statusbar visible of container window to false
+   set bounds of container window to {200, 120, 840, 628}
+   set opts to icon view options of container window
+   set arrangement of opts to not arranged
+   set icon size of opts to 112
+   set text size of opts to 13
+   set background picture of opts to file ".background:bg.tiff"
+   set position of item "Counter-Strike.app" of container window to {170, 150}
+   set position of item "Applications" of container window to {470, 150}
+   close
+   open
+   delay 2
+   close
+end tell
+EOF
+sync
+hdiutil detach "$VOL" -quiet
+hdiutil convert "$RW" -format ULMO -o "$OUT/Counter-Strike.dmg" >/dev/null
+rm -rf "$STAGE" "$RW"
 
 ls -lh "$OUT/Counter-Strike.dmg"
